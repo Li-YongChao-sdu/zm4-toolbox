@@ -804,7 +804,8 @@ class ToolBoxApp(HalloweenPage, JiuZhuanPage, FeedDogPage, FeatherBagPage,
         ("survival", "生存大冒险", "_do_survival_quick", "btn_load_survival",
          "按保命优先算法自动答完今日剩余题目；如需积分最大化，请在本页直接点“积分最大化答题(死亡后继续)”。"
          "免费答题，不消耗点券。"),
-        # 造梦寻宝：活动 1192 已于 2026/10/14 23:59:59 下线，暂时隐藏入口。
+        ("treasure", "造梦寻宝", "_treasure_run", "btn_treasure_run",
+         "活动开放时按免费冷却开箱，获得迷宫宝箱后停止；不花点券清冷却。"),
         ("dice", "4399冒险投一次", "_dice_roll", "btn_dice_roll"),
         ("mainfarm", "主线刷取", "_do_mainfarm", "btn_mainfarm_run"),
         ("mainline", "主线通关", "_do_mainline_clear", "btn_mainline_run"),
@@ -1621,8 +1622,9 @@ class ToolBoxApp(HalloweenPage, JiuZhuanPage, FeedDogPage, FeatherBagPage,
         self.daily2_notebook = ttk.Notebook(tab)
         self.daily2_notebook.pack(fill="both", expand=True)
         self._build_survival_tab()
-        # 造梦寻宝活动 1192 已下线，暂时隐藏该子页。
-        # self._build_treasure_tab()
+        from activity_config import is_open
+        if is_open(1192):
+            self._build_treasure_tab()
         self._build_theme_challenge_tab()
         self._build_dice_online_tab()
         self._build_luoxuan_tab()
@@ -1660,6 +1662,8 @@ class ToolBoxApp(HalloweenPage, JiuZhuanPage, FeedDogPage, FeatherBagPage,
         self._build_nian_tab()
         self._build_pingyi_tab()
         self._build_horse_collect_tab()
+        from fishing_activity import build_tab as build_fishing_tab
+        build_fishing_tab(self)
         self._build_feed_dog_tab()
         from moyuan_weekly import build_panel as build_moyuan_panel
         build_moyuan_panel(self, self._limited_page("魔渊诛邪（前八层）"))
@@ -1680,15 +1684,14 @@ class ToolBoxApp(HalloweenPage, JiuZhuanPage, FeedDogPage, FeatherBagPage,
                 self.limited_event_notebook.hide(page)
         config_path = os.path.join(os.path.dirname(os.path.abspath(__file__)),
                                    "output_cg1_20260921_1_2", "002___Activity.xml.json")
-        with open(config_path, encoding="utf-8") as file:
-            activities = {int(row['id']): row for row in json.load(file)['RECORD']}
+        from activity_config import rows as activity_rows, collect_config, page_deadlines
+        activities = {int(row['id']): row for row in activity_rows('Activity.xml')}
         self._limited_page_deadlines = {"万圣节": datetime(2026, 11, 15, 23, 59, 59),
                                         "九转炼丹": datetime(2026, 11, 11, 23, 59, 59),
                                         "喂狗粮": datetime(2026, 11, 15, 23, 59, 59)}
         self._limited_page_deadlines["挑战屏翳"] = datetime(2026, 11, 1, 23, 59, 59)
-        with open(os.path.join(os.path.dirname(config_path), '136___PetCollect.xml.json'), encoding='utf-8') as file:
-            collect_rows = {str(row['id']): row for row in json.load(file)['RECORD']}
-            pet_collect = collect_rows['1']
+        collect_rows = {str(row['id']): row for row in activity_rows('PetCollect.xml')}
+        pet_collect = collect_rows['1']
         for title, ids in {"感恩节免费领取": (26690,), "缉妖令": (1259, 1260), "抓捕金甲战猿": (885, 886), "宠物加速养成": (int(pet_collect['activeId']),),
                            "骑装加速养成": (int(collect_rows['2']['activeId']),),
                            "重阳签到": (904,), "挑战年兽": (262, 263, 869),
@@ -1703,6 +1706,7 @@ class ToolBoxApp(HalloweenPage, JiuZhuanPage, FeedDogPage, FeatherBagPage,
         self._limited_page_deadlines["魔渊诛邪（前八层）"] = moyuan_activity_deadline() or datetime.min
         from fuguolai_activity import activity_deadline as fuguolai_deadline
         self._limited_page_deadlines["福果来"] = fuguolai_deadline() or datetime.min
+        self._limited_page_deadlines.update(page_deadlines())
         show_expired = tk.BooleanVar(value=False)
         visible = []
         def update_pages():
@@ -1727,6 +1731,10 @@ class ToolBoxApp(HalloweenPage, JiuZhuanPage, FeedDogPage, FeatherBagPage,
             if current not in visible and visible:
                 self.limited_event_notebook.select(visible[0])
             if visible: selector.current(visible.index(self.limited_event_notebook.select()))
+        def refresh_activity_pages():
+            self._limited_page_deadlines.update(page_deadlines())
+            update_pages()
+        self._refresh_activity_pages = refresh_activity_pages
         ttk.Checkbutton(navigation, text="显示已过期活动", variable=show_expired,
                         command=update_pages).pack(side="left", padx=8)
         ttk.Label(tab, text="活动时间使用本地官方配置，按北京时间判断；过期活动默认隐藏。",
@@ -3364,7 +3372,10 @@ class ToolBoxApp(HalloweenPage, JiuZhuanPage, FeedDogPage, FeatherBagPage,
 
     # ========== 造梦寻宝 ==========
     def _build_treasure_tab(self):
+        from activity_config import require_open
+        row = require_open(1192)
         tab = self._daily2_page("造梦寻宝", padding=12)
+        ttk.Label(tab, text="本期截止：%s（北京时间）" % row['underTime']).pack(anchor="w", pady=4)
         ttk.Label(tab, text="按免费冷却逐个开箱，间隔至少3.5秒；获得迷宫宝箱后自动停止。", foreground="#333").pack(anchor="w", pady=5)
         buttons = ttk.Frame(tab)
         buttons.pack(fill="x", pady=8)
@@ -3417,6 +3428,12 @@ class ToolBoxApp(HalloweenPage, JiuZhuanPage, FeedDogPage, FeatherBagPage,
     def _treasure_run(self):
         if not self._ensure_login():
             return
+        from activity_config import require_open
+        try:
+            require_open(1192)
+        except RuntimeError as error:
+            self._log('[造梦寻宝] ' + str(error))
+            return
         self.btn_treasure_run.config(state="disabled")
         self.btn_treasure_check.config(state="disabled")
         save_index = self.current_save["index"]
@@ -3441,6 +3458,7 @@ class ToolBoxApp(HalloweenPage, JiuZhuanPage, FeedDogPage, FeatherBagPage,
                                   else None)
                 self._log("[造梦寻宝] 开始：%s；每次回包后至少间隔3.5秒" % self._treasure_status_text(info, bag, items))
                 while not info.get("itemId") and len(opened) < 8:
+                    require_open(1192)
                     now = time.monotonic()
                     server_wait = (cooldown_until - now if cooldown_until is not None else
                                    (int(info.get("nextTime") or 0) - time.time() * 1000) / 1000)
@@ -3451,6 +3469,7 @@ class ToolBoxApp(HalloweenPage, JiuZhuanPage, FeedDogPage, FeatherBagPage,
                         break
                     if wait:
                         time.sleep(wait)
+                    require_open(1192)
                     box = next(i for i in range(1, 9) if i not in opened)
                     # Record even failed/ambiguous attempts; never immediately retry a box.
                     open_times[save_index] = time.monotonic()
@@ -3860,6 +3879,8 @@ class ToolBoxApp(HalloweenPage, JiuZhuanPage, FeedDogPage, FeatherBagPage,
         self.lbl_timeboat_gift.pack(pady=5)
         ttk.Button(gift_frame, text="刷新福利状态", command=self._do_timeboat_check).pack(fill="x", pady=5)
         self.btn_timeboat_gift = ttk.Button(gift_frame, text="领取三日福利", command=self._do_timeboat_gift)
+        # 按钮在非周末/已领完时会被置灰，队列需要绕过 disabled 直接执行命令。
+        self.btn_timeboat_gift.daily_run = self._do_timeboat_gift
         self.btn_timeboat_gift.daily_always_run = True
         self.btn_timeboat_gift.daily_done_attr = "_timeboat_gift_done"
         self.btn_timeboat_gift.daily_visible = True
@@ -7077,6 +7098,8 @@ class ToolBoxApp(HalloweenPage, JiuZhuanPage, FeedDogPage, FeatherBagPage,
         ]
         self.var_pet_fish_times = tk.IntVar(value=1)
         self.var_pet_wan_times = tk.IntVar(value=1)
+        if not hasattr(self, 'var_pet_wan_soul_buy'):
+            self.var_pet_wan_soul_buy = tk.BooleanVar(value=True)
         self.var_pet_normal_times = tk.IntVar(value=1)
         self._pet_layer_notebooks = {}
         self._pet_layer_targets = {}
@@ -7102,7 +7125,7 @@ class ToolBoxApp(HalloweenPage, JiuZhuanPage, FeedDogPage, FeatherBagPage,
                 var = tk.BooleanVar(value=False); variables[mid] = var
                 ttk.Checkbutton(page, text="一键运行包含这一关", variable=var).pack(anchor="w", pady=6)
                 ttk.Label(page, text="%s · %s（关卡%d）" % (title, name, mid)).pack(anchor="w", pady=8)
-                note = "每轮消耗1张万灵馆挑战券；无每日次数限制，券用完停止，不使用点券补次数。" if key == "wan" else "本组共享每天2次免费机会；不消耗体力，掉落宠物装备材料。"
+                note = "每轮消耗1张万灵馆挑战券；默认券不足时从斗宠商店用2000灵魂补1张，每周限购10张；不使用点券。" if key == "wan" else "本组共享每天2次免费机会；不消耗体力，掉落宠物装备材料。"
                 if key == "fish":
                     note = "每次挑战消耗1颗避水珠；自动进入森林水底后挑战所选鱼将军，无需定水珠。拾取玲珑鳞和宠物装备；避水珠不足时停止。"
                 ttk.Label(page, text=note, wraplength=800).pack(anchor="w", pady=6)
@@ -7117,7 +7140,7 @@ class ToolBoxApp(HalloweenPage, JiuZhuanPage, FeedDogPage, FeatherBagPage,
         self.pet_wan_settings = ttk.Frame(settings_row)
         ttk.Label(self.pet_wan_settings, text="每个所选关卡次数：").pack(side="left")
         ttk.Spinbox(self.pet_wan_settings, from_=1, to=9999, textvariable=self.var_pet_wan_times, width=7).pack(side="left", padx=6)
-        ttk.Label(self.pet_wan_settings, text="每次1张挑战券，用完停止").pack(side="left", padx=(0, 12))
+        ttk.Checkbutton(self.pet_wan_settings, text="券不足用灵魂补券", variable=self.var_pet_wan_soul_buy).pack(side="left", padx=(0, 12))
         self.pet_normal_settings = ttk.Frame(settings_row)
         ttk.Label(self.pet_normal_settings, text="每个所选关卡次数：").pack(side="left")
         ttk.Spinbox(self.pet_normal_settings, from_=1, to=2, textvariable=self.var_pet_normal_times, width=7).pack(side="left", padx=6)
@@ -7484,6 +7507,7 @@ class ToolBoxApp(HalloweenPage, JiuZhuanPage, FeedDogPage, FeatherBagPage,
             return
 
         delay = self.var_pet_delay.get()
+        auto_soul_buy = self.var_pet_wan_soul_buy.get()
         for button in self._pet_action_buttons():
             button.config(state="disabled")
         suffix = "（宠物副本批量%d）" % batch_group if batch_group else ""
@@ -7493,7 +7517,7 @@ class ToolBoxApp(HalloweenPage, JiuZhuanPage, FeedDogPage, FeatherBagPage,
         def worker():
             flow = None
             try:
-                flow, _, scene = self._connect_and_enter(_run_slot)
+                flow, _, scene = self._connect_and_enter(_run_slot, expected_client=_run_client)
                 cur = scene.get('curRecord', {})
                 p1 = cur.get('p1', {})
                 current_exp = p1.get("experience", 0)
@@ -7556,7 +7580,7 @@ class ToolBoxApp(HalloweenPage, JiuZhuanPage, FeedDogPage, FeatherBagPage,
                             clear_stage(flow, scene, 2024, enter_w=True)
                             result = clear_stage(flow, scene, mid, pick_equips=True)
                             flow.disconnect(); flow = None
-                            flow, _, scene = self._connect_and_enter(_run_slot)
+                            flow, _, scene = self._connect_and_enter(_run_slot, expected_client=_run_client)
                             if self._special_item_count(scene, "164300001") != pearl_count - 1:
                                 raise RuntimeError("避水珠扣除数量异常")
                             if self._special_item_count(scene, "164100002") != self._special_item_count(baseline, "164100002"):
@@ -7579,8 +7603,18 @@ class ToolBoxApp(HalloweenPage, JiuZhuanPage, FeedDogPage, FeatherBagPage,
                         if copy_type == "wanling":
                             ticket_before = self._special_item_count(scene, "143300002")
                             if ticket_before < 1:
-                                self._log("[万灵馆] 挑战券已用完，停止刷取")
-                                break
+                                if not auto_soul_buy:
+                                    self._log("[万灵馆] 挑战券已用完，停止刷取")
+                                    break
+                                if self.client is not _run_client or not self.current_save or self.current_save['index'] != _run_slot:
+                                    raise RuntimeError("账号或存档已切换，停止补券")
+                                from wanling_tickets import buy_one, verify_purchase
+                                purchase = buy_one(flow.request, scene)
+                                flow.disconnect(); flow = None
+                                flow, _, scene = self._connect_and_enter(_run_slot, expected_client=_run_client)
+                                verify_purchase(purchase, scene)
+                                ticket_before = self._special_item_count(scene, "143300002")
+                                self._log("[万灵馆] 已用2000灵魂补1张挑战券，重登核验点券未消耗")
                             wan_baseline = scene
                         create_result = flow.request("scene.copyHandler.createSinglePlayerCopy", {"mid": mid, "costGem": 0}, timeout=15)
                         if create_result.get("code") != 200:
@@ -7607,7 +7641,7 @@ class ToolBoxApp(HalloweenPage, JiuZhuanPage, FeedDogPage, FeatherBagPage,
                                 add_data = reward.get("add", {})
                                 reward_items = reward.get("items", [])
                                 flow.disconnect(); flow = None
-                                flow, _, scene = self._connect_and_enter(_run_slot)
+                                flow, _, scene = self._connect_and_enter(_run_slot, expected_client=_run_client)
                                 ticket_after = self._special_item_count(scene, "143300002")
                                 if ticket_after != ticket_before - 1:
                                     raise RuntimeError("万灵馆挑战券扣除数量异常")
@@ -10176,11 +10210,16 @@ class ToolBoxApp(HalloweenPage, JiuZhuanPage, FeedDogPage, FeatherBagPage,
         if datetime.now().weekday() < 4:
             self._log("[三日福利] 跳过：仅周五~周日开放，今日不领取")
             self._timeboat_gift_done = True
+            self._timeboat_gift_running = False
             return
         if not self._ensure_login():
             self._timeboat_gift_done = True
             return
+        if getattr(self, "_timeboat_gift_running", False):
+            # 已经有领取线程在跑，重复触发时只等原任务结束，避免开第二条连接。
+            return
         self._timeboat_gift_done = False
+        self._timeboat_gift_running = True
         # 执行期间禁用按钮，否则"我的日常"看到按钮可用会立刻执行下一项，两个连接同时进场景被服务端踢掉
         self.btn_timeboat_gift.config(state="disabled")
         self._log("[三日福利] 领取周末双倍（活动451）...")
@@ -10188,6 +10227,7 @@ class ToolBoxApp(HalloweenPage, JiuZhuanPage, FeedDogPage, FeatherBagPage,
 
     def _finish_timeboat_gift(self, claimed=False):
         self._timeboat_gift_done = True
+        self._timeboat_gift_running = False
         if not claimed:
             self.btn_timeboat_gift.config(state="normal")
 
@@ -11145,9 +11185,7 @@ class ToolBoxApp(HalloweenPage, JiuZhuanPage, FeedDogPage, FeatherBagPage,
         self._build_shenyu_panel(page("神域悬赏"))
 
     def _build_moyuan_tab(self):
-        from moyuan_weekly import activity_expired
-        if activity_expired():
-            return
+        # Local replay research remains usable after the online event expires.
         group = ttk.Frame(self.notebook, padding=10)
         self.notebook.add(group, text="魔渊诛邪")
         pages = ttk.Notebook(group)

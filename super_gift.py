@@ -129,10 +129,9 @@ def parse_gifts(content, now=None):
 
 def _candidate_dates():
     today = _now().date()
-    dates = [today - datetime.timedelta(days=offset) for offset in range(8)]
     monday = today - datetime.timedelta(days=today.weekday())
-    dates += [monday - datetime.timedelta(weeks=week) for week in range(1, 7)]
-    return sorted(set(dates), reverse=True)
+    # 配置按周一命名，周内修订使用同一日期的_2/_3等后缀。
+    return [monday - datetime.timedelta(weeks=week) for week in range(7)]
 
 
 def _download(session, day, suffix):
@@ -281,7 +280,8 @@ def refresh(force=False):
             }
             if newest is None:
                 blocks = {_clean_name(block): content for block, content in _swf_blocks(data)
-                          if _clean_name(block) in ('Activity.xml', 'Reward.xml', 'Argot.xml')}
+                          if _clean_name(block) in ('Activity.xml', 'Reward.xml', 'Argot.xml',
+                                                    'PetCollect.xml', 'Fish.xml', 'ActivityTask.xml', 'Shop.xml')}
                 activity = blocks.get('Activity.xml')
                 if activity is None:
                     raise RuntimeError('官方配置缺少Activity.xml，无法核实免费礼包')
@@ -297,6 +297,11 @@ def refresh(force=False):
                 result['freeRewards'] = {str(row['id']): row for row in _records(blocks['Reward.xml']) if str(row.get('id')) in reward_ids}
                 result['freeSchema'] = 2
                 result['freeVersion'] = version
+                from activity_config import validate as validate_activity_tables
+                result['activityTables'] = validate_activity_tables({
+                    'version': version, 'sha256': result['sha256'],
+                    'tables': {key: _records(blocks[key]) for key in
+                               ('Activity.xml', 'PetCollect.xml', 'Fish.xml', 'ActivityTask.xml', 'Shop.xml')}})
                 newest = result
             else:
                 # 灵魂礼包可能回溯旧包；免费活动始终以最新包为准。
@@ -307,6 +312,7 @@ def refresh(force=False):
                 result['argotRows'] = newest['argotRows']
                 result['argotSchema'] = newest['argotSchema']
                 result['argotVersion'] = newest['argotVersion']
+                result['activityTables'] = newest['activityTables']
             if gifts:
                 return save_cache(result)
             checked += 1
@@ -453,6 +459,9 @@ def build_tab(app):
         update_total()
         set_busy(False)
         update_free_gifts(cache)
+        refresh_pages = getattr(app, '_refresh_activity_pages', None)
+        if callable(refresh_pages):
+            refresh_pages()
 
     def fail(error, prefix=''):
         lbl_status.config(text=prefix + '读取官方配置失败：%s；可稍后点击「检查更新」重试。' % error)

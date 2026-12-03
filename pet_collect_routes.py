@@ -27,8 +27,10 @@ def used_count(entry, scene, state):
     return max([int((b.get('everyWeekSetting') or {}).get(key, 0)) for b in buckets])
 
 def work(app, request, entry, scene, action, pet_id, prop_index):
-    rows = json.loads((BASE/'output_cg1_20260921_1_2/136___PetCollect.xml.json').read_text(encoding='utf-8'))['RECORD']
-    config = next(r for r in rows if str(r['id']) == '1')
+    from activity_config import collect_config, require_open
+    config = collect_config(1)
+    if action in ('begin', 'rebegin'):
+        require_open(config['activeId'])
     names = {str(r['id']): r.get('name', r['id']) for r in json.loads((BASE/'output_cg1_20260921_1_2/132___Pet.xml.json').read_text(encoding='utf-8'))['RECORD']}
     props = {i: json.loads(config['item%d'%i]) for i in range(1,6)}
     route = 'scene.playerFourthHandler.'

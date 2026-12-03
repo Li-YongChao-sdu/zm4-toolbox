@@ -12,6 +12,8 @@ def attachment_directory():
 
 
 def build_panel(app, parent):
+    from moyuan_offline_ui import build_panel as build_offline_panel
+    build_offline_panel(app, parent)
     folder = attachment_directory()
     ttk.Label(parent, text="魔渊第九层录像研究室 · 独立附件", font=("Microsoft YaHei", 12, "bold")).pack(anchor="w", pady=(8, 12))
     ttk.Label(parent, text="读取榜单录像 → 导出自身快照 → 网页匹配与本地验证 → 导出实战操作 → 游戏内挑战。\n"

@@ -22,6 +22,7 @@ EXCLUDED_TABS = ("一键运行", "洗练", "支线任务", "主线刷取", "主�
 
 # 个别页面只暴露指定任务，其余按钮不进入收藏目录；元组顺序即收藏目录中的显示/执行顺序。
 PAGE_TASK_FILTERS = {
+    "深海垂钓": ("领取已完成任务及进度鱼钩",),
     "一键日常": ("一键日常（部分）",),
     "日常任务": ("任务批量接取1", "任务批量接取2", "任务批量接取3", "一键领取已完成任务"),
     "九转炼丹": ("运行一次",),
@@ -126,7 +127,13 @@ class ButtonTask:
         self.button = button
 
     def run(self):
-        self.button.invoke()
+        # 三日福利等任务即使按钮被置灰也要能执行：优先调用按钮绑定的 daily_run，
+        # 因为 ttk.Button.invoke() 在 disabled 状态下不会触发 command。
+        runner = getattr(self.button, "daily_run", None)
+        if callable(runner):
+            runner()
+        else:
+            self.button.invoke()
 
 
 class DailyEntry:

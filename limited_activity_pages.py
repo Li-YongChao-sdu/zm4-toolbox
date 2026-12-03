@@ -592,8 +592,10 @@ class LimitedActivityPages:
         if not isinstance(slots, dict): slots = {str(i): s for i, s in enumerate(slots) if s}
         used = self._horse_collect_used(entry, scene, state)
         base = os.path.join(os.path.dirname(os.path.abspath(__file__)), "output_cg1_20260921_1_2")
-        with open(os.path.join(base, "136___PetCollect.xml.json"), encoding="utf-8") as file:
-            config = next(r for r in json.load(file)["RECORD"] if str(r["id"]) == "2")
+        from activity_config import collect_config, require_open
+        config = collect_config(2)
+        if action in ('begin', 'rebegin'):
+            require_open(config['activeId'])
         with open(os.path.join(base, "086___Horse.xml.json"), encoding="utf-8") as file:
             names = {str(r["id"]): r.get("name", r["id"]) for r in json.load(file)["RECORD"]}
         horses = (scene["curRecord"].get("horseList") or {}).get("horses") or []
@@ -629,6 +631,7 @@ class LimitedActivityPages:
 
         def start_collect(horse, prop, index):
             nonlocal used
+            require_open(config['activeId'])
             if int(collect.get("v", -1)) != int(config["activeId"]): raise RuntimeError("本期采集配置已变化，请更新配置后开始")
             if used >= int(config["dayMax"]): raise RuntimeError("今日采集次数已用完")
             if not horse or int(horse["level"]) < int(prop["level"]): raise RuntimeError("坐骑等级不足")
