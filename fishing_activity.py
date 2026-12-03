@@ -96,6 +96,80 @@ def verify_catch(before, after, spec, result):
         raise RuntimeError('重登核对钓鱼奖励未正确到账')
 
 
+def exchange_goods():
+    import activity_config as cfg
+    data = cfg.load()
+    rows = data['tables'].get('Shop.xml')
+    if rows is None:
+        bundled = json.loads((cfg.BASE / 'activity_runtime_config.json').read_text(encoding='utf-8-sig'))
+        if not data.get('sha256') or any(data.get(k) != bundled.get(k) for k in ('version', 'sha256')):
+            raise RuntimeError('缺少本版本商店配置，请手动更新配置')
+        rows = bundled['tables'].get('Shop.xml', [])
+    expected = {21001: (143200015, 4, 197100009), 21002: (143200015, 4, 197100010),
+                21003: (143200015, 4, 197100011), 21004: (143200016, 4, 197200018),
+                21005: (143200016, 4, 197200019), 21006: (143200017, 3, 197300014)}
+    goods = []
+    for row in rows:
+        gid = int(row['id'])
+        if gid not in expected:
+            continue
+        if (int(row.get('changeID', 0)), int(row.get('purchaseNum', 0)), int(row.get('itemId', 0))) != expected[gid]:
+            raise RuntimeError('宝箱兑换配置变化，请更新程序后再兑换')
+        if any(int(row.get(k, -999)) != v for k, v in (('type', 21), ('itemType', 1), ('num', 1), ('isClose', 0))):
+            raise RuntimeError('宝箱商品类型或上架状态变化，停止兑换')
+        for key in ('consumeYB', 'consumeSpirit', 'yuanxiaoMoney', 'jjcMoney', 'petjjcMoney',
+                    'baoQuan', 'needDevote', 'integral', 'xinYuanBi', 'beiKe', 'bonusPoints',
+                    'plantPoints', 'extGem', 'extNum'):
+            if int(row.get(key, 0)) > 0:
+                raise RuntimeError('宝箱需要其他货币，停止兑换')
+        if any(str(row.get(k, '-1')) not in ('-1', '0', '') for k in ('shelfTime', 'underTime', 'activeId')):
+            raise RuntimeError('宝箱上架条件变化，停止兑换')
+        if any(int(row.get(k, -1)) > 0 for k in ('purchaseMaxNum', 'weekPurchaseMaxNum')):
+            raise RuntimeError('宝箱新增限购条件，请更新程序后再兑换')
+        goods.append(dict(row))
+    if {int(row['id']) for row in goods} != set(expected) or len(goods) != len(expected):
+        raise RuntimeError('深海垂钓六种宝箱配置不完整')
+    return sorted(goods, key=lambda row: int(row['id']))
+
+
+def exchange_once(flow, scene, config, goods_id, quantity, log=lambda text: None):
+    from activity_config import require_open
+    require_open(config['activeId'])
+    if isinstance(quantity, bool) or not str(quantity).isascii() or not str(quantity).isdigit() or not 1 <= int(quantity) <= 99:
+        raise RuntimeError('兑换数量必须是1至99的整数')
+    quantity = int(quantity)
+    row = next((r for r in exchange_goods() if str(r['id']) == str(goods_id)), None)
+    if row is None:
+        raise RuntimeError('请选择本页提供的宝箱')
+    if quantity > int(row.get('buyMaxNum', 1)):
+        raise RuntimeError('兑换数量超过商品单次上限')
+    counts, free = bag(scene)
+    coin, reward = int(row['changeID']), int(row['itemId'])
+    cost = int(row['purchaseNum']) * quantity
+    if counts.get(coin, 0) < cost:
+        raise RuntimeError('鱼币不足：本次需要%d枚，当前%d枚' % (cost, counts.get(coin, 0)))
+    if free < 1 and not counts.get(reward):
+        raise RuntimeError('背包没有宝箱空格，停止兑换')
+    result = checked_request(flow, points(scene), 'scene.itemHandler.generalShop',
+                             {'goodsId': int(goods_id), 'num': quantity})
+    item = result.get('addItem') or {}
+    if (str(result.get('itemId')) != str(reward) or str(item.get('id')) != str(reward)
+            or int(item.get('count', 0)) != quantity):
+        raise RuntimeError('兑换回包与预期宝箱不符，停止且不重试')
+    log('已提交兑换%s×%d，消耗鱼币%d×%d，正在重登核验' % (row['name'], quantity, coin, cost))
+    return {'coin': coin, 'cost': cost, 'reward': reward, 'quantity': quantity}
+
+
+def verify_exchange(before, after, receipt):
+    if points(before) != points(after):
+        raise RuntimeError('重登核对兑换点券/累计消费变化')
+    old, _ = bag(before)
+    new, _ = bag(after)
+    coin, reward = receipt['coin'], receipt['reward']
+    if new.get(coin, 0) != old.get(coin, 0) - receipt['cost'] or new.get(reward, 0) != old.get(reward, 0) + receipt['quantity']:
+        raise RuntimeError('重登核对鱼币消耗或宝箱到账不符，不重复兑换')
+
+
 def claim_ready(flow, entry, scene, config, log=lambda text: None):
     from activity_config import require_open, rows
     require_open(config['activeId'])
@@ -169,6 +243,26 @@ def build_tab(app):
     bar.pack(anchor='w')
     buttons = []
     busy = {'value': False}
+    shop = ttk.Frame(page)
+    shop.pack(anchor='w', fill='x', pady=12)
+    ttk.Label(shop, text='鱼币兑换宝箱：').pack(anchor='w')
+    try:
+        goods = exchange_goods()
+        shop_error = None
+    except (RuntimeError, ValueError, OSError) as error:
+        goods, shop_error = [], str(error)
+    coin_names = {143200015: '初级鱼币', 143200016: '中级鱼币', 143200017: '高级鱼币'}
+    box_choice = ttk.Combobox(shop, state='readonly', width=48,
+        values=['%s（%s×%s/箱）' % (r['name'], coin_names[int(r['changeID'])], r['purchaseNum']) for r in goods])
+    if goods:
+        box_choice.current(0)
+    box_choice.pack(side='left', padx=(0, 6))
+    quantity = tk.StringVar(value='1')
+    ttk.Label(shop, text='数量：').pack(side='left')
+    box_count = ttk.Spinbox(shop, from_=1, to=99, width=5, textvariable=quantity)
+    box_count.pack(side='left', padx=6)
+    if shop_error:
+        ttk.Label(page, text=shop_error, foreground='red').pack(anchor='w')
 
     def start(action):
         if busy['value'] or not app._ensure_login():
@@ -177,6 +271,18 @@ def build_tab(app):
         if identity_busy(app) or getattr(app, '_limited_activity_busy', False):
             app._log('[深海垂钓] 其他任务正在运行，请稍后操作')
             return
+        selected_goods, exchange_quantity = None, None
+        if action == 'exchange':
+            try:
+                if not 0 <= box_choice.current() < len(goods):
+                    raise ValueError('请选择宝箱；配置缺失时请手动更新配置')
+                text = quantity.get().strip()
+                if not text.isascii() or not text.isdigit() or not 1 <= int(text) <= 99:
+                    raise ValueError('兑换数量必须是1至99的整数')
+                selected_goods, exchange_quantity = int(goods[box_choice.current()]['id']), int(text)
+            except ValueError as error:
+                app._log('[深海垂钓] ' + str(error))
+                return
         client, slot = app.client, app.current_save['index']
         index = choices[selection.current()][0]
         auto_soul_buy = app.var_pet_wan_soul_buy.get()
@@ -213,6 +319,8 @@ def build_tab(app):
                         app._fishing_last_attempt = time.monotonic()
                 elif action == 'claim':
                     claim_ready(guarded, entry, scene, live, log)
+                elif action == 'exchange':
+                    receipt = exchange_once(guarded, scene, live, selected_goods, exchange_quantity, log)
                 elif action == 'complete':
                     from fishing_tasks import complete_tasks
                     from zm4_toolbox import THEME_CHALLENGE_GROUPS
@@ -234,11 +342,15 @@ def build_tab(app):
                         raise RuntimeError('重登核对点券/累计消费不一致，请检查日志')
                     if action == 'fish':
                         verify_catch(original_scene, scene, json.loads(live['fish%d' % index]), caught)
+                    elif action == 'exchange':
+                        verify_exchange(original_scene, scene, receipt)
+                        log('重登核验：鱼币扣除正确，宝箱已入包，点券未变化（未开箱）')
                     guarded = IdentityBoundFlow(flow, lambda: require_identity(app, client, slot))
                     state = state_request(guarded, live, baseline)
                 counts, free = bag(scene)
                 hooks = {key: counts.get(key, 0) for key in map(int, live['hookId'].split(';'))}
-                text = '本期%s；鱼钩%s；背包空格%d；冷却%.1f秒' % (live['activeId'], hooks, free,
+                coins = '、'.join('%s%d' % (name, counts.get(key, 0)) for key, name in coin_names.items())
+                text = '本期%s；鱼钩%s；%s；背包空格%d；冷却%.1f秒' % (live['activeId'], hooks, coins, free,
                         max(0, int(state['fish']['cdTime']) - int(state['serverTime'])) / 1000)
                 app.root.after(0, lambda value=text: status.set(value))
                 log(text)
@@ -267,3 +379,7 @@ def build_tab(app):
             button.daily_run = lambda: start('claim')
             app.btn_fishing_claim = button
         buttons.append(button)
+    exchange_button = ttk.Button(shop, text='兑换所选宝箱', command=lambda: start('exchange'))
+    exchange_button.pack(side='left', padx=6)
+    exchange_button.daily_hidden = True
+    buttons.append(exchange_button)

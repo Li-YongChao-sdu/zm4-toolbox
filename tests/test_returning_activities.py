@@ -191,12 +191,12 @@ class ReturningActivityTests(unittest.TestCase):
                 if value is not None: self.index = value
                 return self.index
         fake = SimpleNamespace(ttk=SimpleNamespace(Label=Widget, Frame=Widget, Combobox=Widget, Button=Widget,
-                                                 Checkbutton=Widget), StringVar=Widget, BooleanVar=Widget)
+                                                 Checkbutton=Widget, Spinbox=Widget), StringVar=Widget, BooleanVar=Widget)
         app = SimpleNamespace(_limited_page=lambda *args, **kwargs: Widget(), _ensure_login=lambda: False)
         with patch.dict(sys.modules, {'tkinter': fake}):
             fish.build_tab(app)
         actions = [w for w in created if 'command' in w.options]
-        self.assertEqual(len(actions), 4)
+        self.assertEqual(len(actions), 5)
         visible = [w for w in actions if not w.daily_hidden]
         self.assertEqual(len(visible), 1)
         self.assertIs(visible[0], app.btn_fishing_claim)
