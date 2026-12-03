@@ -18,7 +18,7 @@ NON_TASK_WORDS = ("停止", "刷新", "检测", "读取", "查询", "查看", "�
 # 不纳入“我的日常”收藏的大标签：入口页、洗练/主线、周本、魔渊、打造刷属性、时光之舟、超值礼包。
 EXCLUDED_TABS = ("一键运行", "洗练", "支线任务", "主线刷取", "主线通关", "周本",
                  "魔渊诛邪", "魔渊诛邪（前八层）", "打造刷属性", "时光之舟", "超值礼包",
-                 "冰川（熔岩层）", "商店购买", "游戏盒签到（实验）", "联盟药园", "羽毛背包")
+                 "冰川（熔岩层）", "商店购买", "游戏盒签到（实验）", "联盟药园")
 
 # 个别页面只暴露指定任务，其余按钮不进入收藏目录；元组顺序即收藏目录中的显示/执行顺序。
 PAGE_TASK_FILTERS = {
@@ -29,6 +29,7 @@ PAGE_TASK_FILTERS = {
     "普通悬赏": ("打满今日次数（自动接取/通关/领奖）",),
     "宠物装备副本": ("宠物副本批量1", "宠物副本批量2", "宠物副本批量3"),
     "坐骑副本": ("坐骑副本批量1", "坐骑副本批量2", "坐骑副本批量3"),
+    "羽毛背包": ("羽毛一键分解1~2级",),
 }
 
 SCHEDULE_FILENAME = "my_daily_schedule.json"
@@ -373,18 +374,15 @@ class MyDailyWindow:
 
     @staticmethod
     def _place_claim_after_dungeons(favorites):
-        """领取奖励必须等所有副本打完：排在收藏最后；收藏了活跃度奖励时，活跃度最后、领取倒数第二。"""
+        """任务先执行；收尾顺序固定为垂钓领奖、通用任务领奖、活跃度奖励。"""
+        fishing = [key for key in favorites if "深海垂钓" in key
+                   and "领取已完成任务及进度鱼钩" in key]
         claim = next((key for key in favorites if "一键领取已完成任务" in key), None)
-        if not claim:
+        if not fishing and not claim:
             return favorites
         liveness = next((key for key in favorites if "领取活跃度" in key), None)
-        favorites.remove(claim)
-        if liveness:
-            favorites.remove(liveness)
-            favorites.append(liveness)
-            favorites.insert(len(favorites) - 1, claim)
-        else:
-            favorites.append(claim)
+        tail = fishing + ([claim] if claim else []) + ([liveness] if liveness else [])
+        favorites[:] = [key for key in favorites if key not in tail] + tail
         return favorites
 
     # ---------- 窗口 ----------
@@ -460,6 +458,7 @@ class MyDailyWindow:
         for child in self.body.winfo_children():
             child.destroy()
         self._run_buttons = []
+        self._place_claim_after_dungeons(self.favorites)
         favorites = [key for key in self.favorites if key in self.entries]
         if not favorites:
             ttk.Label(self.body, text="还没有收藏任务，点击“管理收藏任务”从各标签中选择。").pack(
@@ -476,7 +475,11 @@ class MyDailyWindow:
                 move_button = ttk.Button(header, text=text, width=3,
                                          command=lambda k=key, d=direction: self.move(k, d))
                 move_button.pack(side="left", padx=1)
-                if not 0 <= index + direction < len(favorites):
+                candidate = list(favorites)
+                if 0 <= index + direction < len(candidate):
+                    candidate[index], candidate[index + direction] = candidate[index + direction], candidate[index]
+                    self._place_claim_after_dungeons(candidate)
+                if candidate == favorites:
                     move_button.config(state="disabled")
             ttk.Checkbutton(header, text="执行", variable=self.check_vars[key],
                             command=lambda k=key: self._check_changed(k)).pack(side="left", padx=6)
@@ -534,6 +537,7 @@ class MyDailyWindow:
 
     # ---------- 定时执行 ----------
     def _check_changed(self, key=None):
+        self._place_claim_after_dungeons(self.favorites)
         try:
             save_favorites(self.path, self.favorites, self.entries,
                            [k for k, variable in self.check_vars.items() if variable.get()])
@@ -627,6 +631,9 @@ class MyDailyWindow:
             return
         favorites = list(self.favorites)
         favorites[index], favorites[destination] = favorites[destination], favorites[index]
+        self._place_claim_after_dungeons(favorites)
+        if favorites == self.favorites:
+            return
         try:
             save_favorites(self.path, favorites, self.entries)
         except OSError as exc:
@@ -745,6 +752,7 @@ class MyDailyWindow:
 
     def execute(self, keys, quit_after=False):
         keys = [key for key in keys if key in self.entries]
+        self._place_claim_after_dungeons(keys)
         if not keys:
             messagebox.showinfo(self.TITLE, "请先勾选要执行的收藏任务。", parent=self.window)
             if quit_after:

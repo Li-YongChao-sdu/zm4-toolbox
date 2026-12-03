@@ -92,10 +92,16 @@ class FeatherBagPage:
         self._feather_buttons = []
         for title, action in (("刷新状态", self._feather_refresh),
                               ("按品质选中", self._feather_select_by_quality),
+                              ("一键分解1~2级", self._feather_decompose_low_quality),
                               ("全选", self._feather_select_all),
                               ("清空选择", self._feather_clear_selection),
                               ("一键分解选中", self._feather_decompose_selected)):
             button = ttk.Button(bar, text=title, command=action)
+            if title == "一键分解1~2级":
+                button.daily_run = self._feather_daily_low_run
+                button.daily_done_attr = "_feather_daily_done"
+                button.daily_visible = True
+                button.daily_label = "羽毛一键分解1~2级"
             button.pack(side="left", padx=4)
             self._feather_buttons.append(button)
 
@@ -121,6 +127,7 @@ class FeatherBagPage:
         self._feather_tree.bind("<<TreeviewSelect>>", lambda _event: self._feather_update_status())
 
         self._feather_busy = False
+        self._feather_daily_done = False
         self._feather_rows = {}
         self._feather_last = None
 
@@ -232,6 +239,50 @@ class FeatherBagPage:
             self._feather_tree.selection_remove(*current)
         self._feather_update_status()
 
+    def _feather_low_targets(self, items):
+        targets = []
+        for item in items:
+            entity = str(item.get("entityId") or "")
+            if not entity:
+                continue
+            try:
+                config = self._feather_config.get(int(item.get("id") or 0)) or {}
+            except (TypeError, ValueError):
+                config = {}
+            quality = int(config.get("quality") or 0)
+            resolve = int(config.get("resolveNum") or 0)
+            if (not config or quality not in (1, 2) or resolve <= 0
+                    or quality >= BLOCKED_QUALITY):
+                continue
+            targets.append({"entityId": entity, "quality": quality, "resolve": resolve,
+                            "name": config.get("name") or str(item.get("id")),
+                            "itemId": item.get("id")})
+        return targets
+
+    def _feather_decompose_low_quality(self):
+        if not self._feather_last:
+            messagebox.showinfo("羽毛背包", "请先刷新状态")
+            return
+        targets = [row["entityId"] for row in
+                   self._feather_low_targets(self._feather_last["items"])
+                   if row["entityId"] in self._feather_rows]
+        if not targets:
+            messagebox.showinfo("羽毛背包", "背包里没有可分解的 1~2 级羽毛")
+            return
+        self._feather_tree.selection_set(*targets)
+        self._feather_update_status()
+        self._feather_decompose_selected()
+
+    def _feather_daily_low_run(self):
+        """我的日常入口：不依赖界面已刷新，直接连服务器取背包再分解。"""
+        self._feather_daily_done = False
+        if not self._ensure_login() or self._feather_busy:
+            self._feather_daily_done = True
+            return
+        self._feather_set_busy(True)
+        threading.Thread(target=self._feather_decompose_worker, args=(None,),
+                         daemon=True).start()
+
     def _feather_decompose_selected(self):
         if not self._ensure_login() or self._feather_busy:
             return
@@ -262,11 +313,15 @@ class FeatherBagPage:
         threading.Thread(target=self._feather_decompose_worker, args=(targets,),
                          daemon=True).start()
 
-    def _feather_decompose_worker(self, targets):
+    def _feather_decompose_worker(self, targets=None):
         flow = None
         try:
             flow, entry, scene = self._connect_and_enter()
             snapshot = self._feather_snapshot(entry, scene)
+            if targets is None:
+                targets = self._feather_low_targets(snapshot["items"])
+                if not targets:
+                    self._log("[羽毛] 没有可分解的 1~2 级羽毛，跳过")
             present = {str(row.get("entityId")) for row in snapshot["items"]}
             done = failed = total = 0
             for row in targets:
@@ -300,4 +355,5 @@ class FeatherBagPage:
         finally:
             if flow:
                 flow.disconnect()
+            self._feather_daily_done = True
             self.root.after(0, lambda: self._feather_set_busy(False))

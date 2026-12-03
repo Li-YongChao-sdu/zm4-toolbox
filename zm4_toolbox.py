@@ -2400,6 +2400,9 @@ class ToolBoxApp(HalloweenPage, JiuZhuanPage, FeedDogPage, FeatherBagPage,
         self.btn_nightmare_run.config(state="normal")
         self.btn_sj_run.config(state="normal")
         self.btn_hide_run.config(state="normal")
+        if hasattr(self, "btn_treasure_check"):
+            self.btn_treasure_check.config(state="normal")
+            self.btn_treasure_run.config(state="normal")
         if self.btn_horse_capture_stop.instate(["disabled"]):
             self.btn_horse_capture_run.config(state="normal")
 
@@ -8387,6 +8390,12 @@ class ToolBoxApp(HalloweenPage, JiuZhuanPage, FeedDogPage, FeatherBagPage,
                         selected.append((key, normal_mid, boss_mid, names.get(normal_mid, info["name"])))
 
         if not selected:
+            if batch_data is not None:
+                # 批量里只有悲鸣层、没有枯岩/迷雾/风华是正常情况：
+                # 不弹“请至少勾选一个关卡”，并恢复批量按钮，避免我的日常一直等。
+                if on_finished:
+                    on_finished()
+                return
             messagebox.showwarning("提示", "请至少勾选一个关卡")
             return
 
