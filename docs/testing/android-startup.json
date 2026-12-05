@@ -1,0 +1,9 @@
+{
+  "abi": "x86_64",
+  "device": "Android emulator",
+  "installed": true,
+  "launch_observed": true,
+  "catalog_groups_observed": 92,
+  "catalog_buttons_observed": 275,
+  "game_login_in_emulator": false
+}

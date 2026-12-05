@@ -1,0 +1,11 @@
+{
+  "date": "2026-12-05",
+  "tests": 46,
+  "failures": 0,
+  "errors": 0,
+  "result": "OK",
+  "modules": 7,
+  "command": "python -B -m unittest discover -s tests -q",
+  "scope": "Mocks and localhost HTTP only; no live game accounts.",
+  "note": "Sandbox denied localhost sockets on first attempt; rerun with localhost access passed."
+}

@@ -1,0 +1,152 @@
+{
+  "baseline_archive_sha256": "5A7207E45A850A391B9D20DDFD448923CEF47F784E3824CA8A08D1DCA656DA15",
+  "target_commit": "83d6e5ebdd66c0f61996a15c277b1e605490c070",
+  "path_root": "original mobile/android or independent Android project root",
+  "notes": "Hashes are raw bytes; text patch tolerates LF/CRLF. Binary wrapper JAR is supplied in overlay. No deletions.",
+  "files": [
+    {
+      "path": ".gitignore",
+      "kind": "added",
+      "before_sha256": null,
+      "after_sha256": "977a9e2bd22e6b2ced97b676c4817cd49c852a58fd862ba90e567bb618bbf377"
+    },
+    {
+      "path": "README.md",
+      "kind": "modified",
+      "before_sha256": "3e9bdc8f2a489107c1f67f441fde6d1ee0cba6f1a645ca4310ef22a2e77388c1",
+      "after_sha256": "8919fffe8aece5a43c5761f197ce484413167883bad3476ec88f7106001e6e33"
+    },
+    {
+      "path": "app/build.gradle.kts",
+      "kind": "modified",
+      "before_sha256": "c0b4450d703671a453f9836bb07fd9694547ac9fa27f83713ff38cce1d042d00",
+      "after_sha256": "cdfed223fe061a5d6a3ac3324791f7d877aa96db3f02a84b38fabc427a2cc69f"
+    },
+    {
+      "path": "app/src/main/AndroidManifest.xml",
+      "kind": "modified",
+      "before_sha256": "1e35d8001b6e501b50d928544c69575d3e4b29596643d70e8d1e742207c7da33",
+      "after_sha256": "9e506810e515ca5dc1ff60d59b2d992d9d616e2843b1f92f512e0866c0145ab0"
+    },
+    {
+      "path": "app/src/main/python/inventory_warehouse.py",
+      "kind": "modified",
+      "before_sha256": "a05036f7128e7a1d49542895ca42aee73806e191d219225c17aa7b2e05a1b361",
+      "after_sha256": "b13fe009d608c067c79d2fab98082d76def03ea826a27b2bec02e9565c32e8a6"
+    },
+    {
+      "path": "app/src/main/python/league_welfare.py",
+      "kind": "modified",
+      "before_sha256": "f0d6c64567f03e575437b256c40ade068f0e9b10bfdf771b46d6cc22c9a95f12",
+      "after_sha256": "7fd7ab91766c174bd5cb81a981ee1fae59bed2f28bbbaa448f1f1e6ddadae2db"
+    },
+    {
+      "path": "app/src/main/python/mobile/bridge/fake_tk.py",
+      "kind": "modified",
+      "before_sha256": "24783dc3dd24c5c2bc5373bc74b84e74af8d5af108d3ca63e361d819f72c23f5",
+      "after_sha256": "c08154a84b0443a50d6f8e468f0889b19d15ee152035794ded0b43a8bdda316b"
+    },
+    {
+      "path": "app/src/main/python/mobile/bridge/zm4_bridge.py",
+      "kind": "modified",
+      "before_sha256": "9d6bf6b49ad2152da09ee219ffc0d7484e555e36bbd96a8ddc09dbf21ff86d8a",
+      "after_sha256": "2c0bd2fd512ec1bd3b035053ca74d2b331f41be9c2aff8bc9fb9a4131b0253df"
+    },
+    {
+      "path": "app/src/main/python/mobile/server/zm4_collaboration.py",
+      "kind": "added",
+      "before_sha256": null,
+      "after_sha256": "ab44532953f061dab2c87ac777ca87a2f9d8493d387d735b09e0e4735c02070e"
+    },
+    {
+      "path": "app/src/main/python/mobile/server/zm4_mock.py",
+      "kind": "modified",
+      "before_sha256": "4f6737cbfaaf798d30bfe7106e1c047f282b490605fde5ab92820e0e392bae5f",
+      "after_sha256": "1283b1f734adce3026d4597652ef1b24e545ef628d1ca39df2d20d4c224ac57a"
+    },
+    {
+      "path": "app/src/main/python/mobile/server/zm4_server.py",
+      "kind": "modified",
+      "before_sha256": "6c77d3549da1f95311a6b6b15a4b0a4e9d08435a27f63d2bab6c69209a924e82",
+      "after_sha256": "bc838c197766c917f6a0a048d815c031242ff74155a18de6672c2332aa802665"
+    },
+    {
+      "path": "app/src/main/python/mobile/server/zm4_session.py",
+      "kind": "modified",
+      "before_sha256": "a87ceb9688194b38fd5b375fd44b425fb4daa6216ca1977e195dbe50aaabda97",
+      "after_sha256": "9723fdff2144bb04782fed3d76e8cd333750e511ee4aad252a51e6b0738f75a3"
+    },
+    {
+      "path": "app/src/main/python/mobile/server/zm4_tasks.py",
+      "kind": "modified",
+      "before_sha256": "b621871e0bbef88235961d317c0f650061a5e95e6a201bdd586add9160406ac2",
+      "after_sha256": "460d444c7131aa6e117af74bff4080a3edd3a1243dde7d1d11f69d4e4877e1a9"
+    },
+    {
+      "path": "app/src/main/python/mobile/web/app.css",
+      "kind": "modified",
+      "before_sha256": "e4b2b8a885dfbef44439b0e13c38e5c674c4809e9b84c2b35abb583f73941c82",
+      "after_sha256": "37d9ffab71c8f6fac0e5c02bb44710e7019b81effe3d9ecbbddc0353d433c26d"
+    },
+    {
+      "path": "app/src/main/python/mobile/web/app.js",
+      "kind": "modified",
+      "before_sha256": "522873892de2e289ea3be42e8e1dc1c43cf1efdb381e4a772c4b93c8324cc191",
+      "after_sha256": "20fff0deaa270ae898295e55e06ff382f3728a7d1f9b048f1b8ad99bafba4292"
+    },
+    {
+      "path": "app/src/main/python/mobile/web/index.html",
+      "kind": "modified",
+      "before_sha256": "356ebcd52fef1636de361c0561154badffe4b59e7c426abb4fbdfacf355e2eb6",
+      "after_sha256": "00a67936bf987bff82f7cc4567db83b8f39ddda17bfe5b977fd5e3c41f1de290"
+    },
+    {
+      "path": "app/src/main/python/ptlogin_login.py",
+      "kind": "modified",
+      "before_sha256": "981745ee4a5844ff04d66cfe6f094c25a9a7444bb70253032abe8ec59d25b31e",
+      "after_sha256": "f141fe081f879623c5bace0ae2e54cb262df8a99308572ad84936a9d83df825e"
+    },
+    {
+      "path": "app/src/main/python/zm4_android.py",
+      "kind": "modified",
+      "before_sha256": "888019d1c28d0c8b9281cedb480d4330a84afa702b31251977088544ea12ff5c",
+      "after_sha256": "32ed9556c4c8c638538ff2e59f744d478e8037cde457c24847ab7f64c9c7c88c"
+    },
+    {
+      "path": "app/src/main/python/zm4_toolbox.py",
+      "kind": "modified",
+      "before_sha256": "e290a36ec06e86c6bab46f3fa5f640f87831ef954a243ca44dfc207960327d86",
+      "after_sha256": "b7dde0152119f0f74265a74720fdb5b967672ee25018223f6c4087a073539d9f"
+    },
+    {
+      "path": "build.gradle.kts",
+      "kind": "modified",
+      "before_sha256": "dfbb0b9f570b803af0d27941dce46e0737c138915f37f57db2dec73037a91625",
+      "after_sha256": "ff70a0f3c40337e1b298b76344090ae4e8293ec94189feb19ae43d46dbca6d5e"
+    },
+    {
+      "path": "gradle/wrapper/gradle-wrapper.jar",
+      "kind": "added",
+      "before_sha256": null,
+      "after_sha256": "2db75c40782f5e8ba1fc278a5574bab070adccb2d21ca5a6e5ed840888448046"
+    },
+    {
+      "path": "gradle/wrapper/gradle-wrapper.properties",
+      "kind": "added",
+      "before_sha256": null,
+      "after_sha256": "8906bdbce6cdf99a1cf7f4ec366704977f3a702e513f2536969642fc1271fdd7"
+    },
+    {
+      "path": "gradlew",
+      "kind": "added",
+      "before_sha256": null,
+      "after_sha256": "1ce03a421a975125820e1e4b7230f6a151617255b39cf84758505c7e67b316fa"
+    },
+    {
+      "path": "gradlew.bat",
+      "kind": "added",
+      "before_sha256": null,
+      "after_sha256": "57931b17dd228e5c24dac90e815d0bf82477e831a4618dfab4136f5446b42a9f"
+    }
+  ]
+}

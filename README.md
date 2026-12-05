@@ -17,3 +17,12 @@ Android WebView 界面，内嵌 Python 3.12 核心。
 
 应用源码位于 `app/src/main/`；Python 核心和网页位于 `app/src/main/python/`。
 首次构建需要下载 Gradle、Android 插件及 Python 依赖。
+
+## 改动、补丁和测试
+
+- [改动说明](docs/CHANGELOG.md)
+- [测试记录及覆盖状态](docs/testing/TEST_REPORT.md)
+- [相对原始0.4.26的补丁说明](docs/patches/README.md)
+
+Release 同时提供 APK、补丁 ZIP、脱敏测试记录 ZIP 和改动说明。
+离线用例在 `tests/`，安装 `requests` 后运行 `python -B -m unittest discover -s tests -q`；测试包含本机回环 HTTP，不需要真实游戏账号。

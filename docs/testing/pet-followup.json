@@ -1,0 +1,40 @@
+{
+  "record_date": "2026-12-04",
+  "note": "独立补充测试，不并入初始275入口统计；省略账号和原始回包。",
+  "cases": [
+    {
+      "id": "b406",
+      "path": [
+        "宠物装备副本"
+      ],
+      "text": "检测避水珠",
+      "status": "needs_review"
+    },
+    {
+      "id": "b431",
+      "path": [
+        "宠物装备副本",
+        "空桑谷",
+        "桃花林"
+      ],
+      "text": "刷取这一关",
+      "status": "passed_live_reported"
+    },
+    {
+      "id": "b434",
+      "path": [
+        "宠物装备副本",
+        "空桑谷",
+        "雷云台"
+      ],
+      "text": "刷取这一关",
+      "status": "blocked_server_condition"
+    },
+    {
+      "id": "b437",
+      "path": null,
+      "text": null,
+      "status": "interrupted_unconfirmed"
+    }
+  ]
+}

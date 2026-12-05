@@ -1,0 +1,276 @@
+﻿入口ID,页面,入口,分类,状态,在线尝试次数
+b4,周本 / 守卫须弥山城西,挑战并领奖一次,free_flow_conditional,passed_live_reported,1
+b6,周本 / 极乐试炼,挑战并领奖一次,free_flow_conditional,passed_live_reported,1
+b7,周本 / 极乐试炼,连续挑战并领奖5次,free_flow_conditional,failed_server_response,1
+b9,周本 / 幽夜泽,自动组队、通关并领奖一次,free_flow_conditional,not_run,0
+b10,周本 / 幽夜泽,停止并退出房间,stop_control,passed_local_stop_event_only,0
+b13,周本 / 联盟BOSS梼杌,进入并自动挑战,free_flow_conditional,not_run,0
+b14,周本 / 联盟BOSS梼杌,停止并退出,stop_control,passed_local_stop_event_only,0
+b19,周本 / 航海寻宝,刷新本周次数,online_readonly,blocked_server_condition,2
+b20,周本 / 航海寻宝,执行并领取航海宝箱,free_flow_conditional,blocked_server_condition,1
+b21,周本 / 航海寻宝,完成本轮后停止,stop_control,passed_local_stop_event_only,0
+b24,周本 / 神域悬赏,刷新神域悬赏,online_readonly,passed_readonly,2
+b25,周本 / 神域悬赏,完成选中任务并领奖,free_flow_conditional,not_run,0
+b28,魔渊诛邪 / 第九层·研究室附件,打开研究室网页,desktop_dialog,not_run,0
+b29,魔渊诛邪 / 第九层·研究室附件,查看完整流程,desktop_dialog,not_run,0
+b30,魔渊诛邪 / 第九层·研究室附件,打开附件文件夹,desktop_dialog,not_run,0
+b37,限时活动 / 魔渊诛邪（前八层）,刷新进度与奖励,online_readonly,readonly_snapshot_needs_ui_verification,3
+b38,限时活动 / 魔渊诛邪（前八层）,通关前八层并领奖,free_flow_conditional,blocked_server_condition,1
+b39,限时活动 / 魔渊诛邪（前八层）,仅领取已达成奖励,free_claim_conditional,blocked_server_condition,1
+b40,限时活动 / 魔渊诛邪（前八层）,本层结束后停止,stop_control,passed_local_stop_event_only,0
+b42,限时活动 / 宠物加速养成,刷新宠物与采集,online_readonly,passed_readonly,2
+b43,限时活动 / 宠物加速养成,派遣采集,free_flow_conditional,not_run,0
+b44,限时活动 / 宠物加速养成,领取选中采集,free_claim_conditional,blocked_server_condition,1
+b45,限时活动 / 宠物加速养成,一键领取,free_claim_conditional,needs_review,1
+b46,限时活动 / 宠物加速养成,按上次宠物再次派遣,free_flow_conditional,not_run,0
+b52,限时活动 / 抓捕金甲战猿,挑战剩余免费次数,free_flow_conditional,blocked_server_condition,1
+b61,超值礼包,检查更新,local_ui_or_config,local_callback_unverified,1
+b62,超值礼包,全选,local_ui_or_config,observed_local_ui_changes,0
+b63,超值礼包,购买选中礼包,paid_or_resource_mutation,not_run,0
+b64,超值礼包,一键购齐本周礼包,paid_or_resource_mutation,not_run,0
+b65,超值礼包,领取选中免费礼包,free_claim_conditional,needs_review,1
+b66,超值礼包,刷新配置,local_ui_or_config,local_callback_unverified,1
+b74,超值礼包 / 暗语礼包,一键领取暗语礼包,free_claim_conditional,needs_review,1
+b75,超值礼包 / 暗语礼包,停止后续领取,stop_control,passed_local_stop_event_only,0
+b76,超值礼包 / 暗语礼包,刷新暗语配置,local_ui_or_config,local_callback_unverified,1
+b90,日常助手 / 一键日常,开始一键日常,free_flow_conditional,passed_live_reported,1
+b91,日常助手 / 一键日常,一键日常（部分）,free_flow_conditional,not_run,0
+b93,日常助手 / 福禄寿190,挑战并结算,free_flow_conditional,passed_live_reported,1
+b94,日常助手 / 福禄寿190,挑战并结算,free_flow_conditional,passed_live_reported,1
+b95,日常助手 / 福禄寿190,挑战并结算,free_flow_conditional,passed_live_reported,1
+b96,日常助手 / 福禄寿190,刷新挑战次数,online_readonly,readonly_snapshot_needs_ui_verification,2
+b98,日常助手 / 三日福利,刷新福利状态,online_readonly,passed_readonly,2
+b99,日常助手 / 三日福利,领取三日福利,free_claim_conditional,passed_live_reported,1
+b102,日常助手 / 群组签到,检查是否加入,online_readonly,not_run,0
+b103,日常助手 / 群组签到,加入造四群组,requires_specific_selection,not_run,0
+b104,日常助手 / 群组签到,执行签到（一键→网页）,free_claim_conditional,not_run,0
+b107,日常助手 / 游戏盒签到（实验）,查询奖励袋（只读）,online_readonly,not_run,0
+b108,日常助手 / 游戏盒签到（实验）,提交一次免费签到,free_claim_conditional,not_run,0
+b109,日常助手 / 游戏盒签到（实验）,清空参数,local_ui_or_config,observed_local_ui_changes,0
+b110,日常助手 / 游戏盒签到（实验）,打开4399游戏盒官网,desktop_dialog,not_run,0
+b111,日常助手 / 游戏盒签到（实验）,点击查看：发送返回消息、错误流程及截图,desktop_dialog,not_run,0
+b112,日常助手 / 游戏盒签到（实验）,查找历史Python发包文件（不执行）,desktop_dialog,not_run,0
+b115,日常助手 / 联盟Buff,查询状态,online_readonly,passed_readonly,3
+b116,日常助手 / 联盟Buff,免费领取,free_claim_conditional,passed_live_reported,2
+b122,日常助手 / 背包/仓库,刷新背包/仓库,online_readonly,passed_readonly,2
+b123,日常助手 / 背包/仓库,所选存入 →,requires_specific_selection,not_run,0
+b124,日常助手 / 背包/仓库,← 所选取出,requires_specific_selection,not_run,0
+b125,日常助手 / 背包/仓库,全部同类合并至仓库,requires_specific_selection,not_run,0
+b126,日常助手 / 背包/仓库,全部同类合并至背包,requires_specific_selection,not_run,0
+b127,日常助手 / 背包/仓库,五毒材料一键售出,paid_or_resource_mutation,not_run,0
+b130,日常助手 / 须弥山城东/南/北 / 城东·四象祖巫,刷新今日次数,online_readonly,readonly_snapshot_needs_ui_verification,2
+b131,日常助手 / 须弥山城东/南/北 / 城东·四象祖巫,免费挑战并拾取一次,free_flow_conditional,blocked_server_condition,1
+b133,日常助手 / 须弥山城东/南/北 / 城南·五行祖巫,刷新今日次数,online_readonly,readonly_snapshot_needs_ui_verification,2
+b134,日常助手 / 须弥山城东/南/北 / 城南·五行祖巫,免费挑战并拾取一次,free_flow_conditional,blocked_server_condition,1
+b136,日常助手 / 须弥山城东/南/北 / 城北·三才祖巫,刷新今日次数,online_readonly,readonly_snapshot_needs_ui_verification,2
+b137,日常助手 / 须弥山城东/南/北 / 城北·三才祖巫,免费挑战并拾取一次,free_flow_conditional,blocked_server_condition,1
+b139,日常助手 / 活跃奖励,领取活跃度及全部达标奖励,free_claim_conditional,passed_live_reported,1
+b146,日常助手 / 材料采集,预览数量/时长/消耗,online_readonly,readonly_snapshot_needs_ui_verification,1
+b147,日常助手 / 材料采集,开始采集,paid_or_resource_mutation,not_run,0
+b148,日常助手 / 材料采集,刷新采集状态,online_readonly,failed_server_response,1
+b149,日常助手 / 材料采集,领取已完成材料,free_claim_conditional,response_received_unverified,1
+b151,日常助手 / 神秘商店,按后排优先购买,paid_or_resource_mutation,not_run,0
+b155,日常助手 / 商店购买,查询商品,online_readonly,not_run,0
+b156,日常助手 / 商店购买,3级强化石 13004,local_ui_or_config,observed_local_ui_changes,0
+b157,日常助手 / 商店购买,2级宝石袋 28002,local_ui_or_config,observed_local_ui_changes,0
+b158,日常助手 / 商店购买,朱雀令 3030,local_ui_or_config,observed_local_ui_changes,0
+b160,日常助手 / 商店购买,购买,paid_or_resource_mutation,not_run,0
+b167,日常助手 / 竞技场,按UID / 存档ID / 昵称查竞技场榜,desktop_dialog,not_run,0
+b169,日常助手 / 竞技场,报名,free_flow_conditional,not_run,0
+b170,日常助手 / 竞技场,开始挑战,free_flow_conditional,response_received_unverified,1
+b171,日常助手 / 竞技场,赛季领奖,free_claim_conditional,blocked_server_condition,1
+b172,日常助手 / 竞技场,本局结束后停止,stop_control,passed_local_stop_event_only,0
+b179,日常助手 / 斗宠大会,按UID / 存档ID / 昵称查斗宠大会榜,desktop_dialog,not_run,0
+b181,日常助手 / 斗宠大会,报名,free_flow_conditional,not_run,0
+b182,日常助手 / 斗宠大会,开始挑战,free_flow_conditional,response_received_unverified,1
+b183,日常助手 / 斗宠大会,赛季领奖,free_claim_conditional,blocked_server_condition,1
+b184,日常助手 / 斗宠大会,本局结束后停止,stop_control,passed_local_stop_event_only,0
+b188,联盟药园,检测土地,online_readonly,passed_readonly,1
+b189,联盟药园,种植所选种子,paid_or_resource_mutation,not_run,0
+b190,联盟药园,仙露浇水一次,paid_or_resource_mutation,not_run,0
+b191,联盟药园,收获所选成熟作物,free_claim_conditional,needs_review,1
+b194,日常助手2 / 生存大冒险,加载今日题目,free_flow_conditional,failed_server_response,3
+b195,日常助手2 / 生存大冒险,一键自动答题(免费),free_flow_conditional,response_received_unverified,1
+b198,日常助手2 / 主题挑战,刷新时间,online_readonly,needs_review,2
+b201,日常助手2 / 主题挑战,执行选中关卡,free_flow_conditional,needs_review,1
+b203,日常助手2 / 4399冒险,读取在线状态,online_readonly,passed_readonly,1
+b204,日常助手2 / 4399冒险,挂机领骰子,free_flow_conditional,not_run,0
+b205,日常助手2 / 4399冒险,停止挂机,stop_control,passed_local_stop_event_only,0
+b206,日常助手2 / 4399冒险,投一次骰子,free_flow_conditional,not_run,0
+b215,日常助手2 / 螺旋地狱,检测剩余次数,online_readonly,readonly_snapshot_needs_ui_verification,2
+b216,日常助手2 / 螺旋地狱,开始刷取,free_flow_conditional,needs_review,1
+b236,日常助手2 / 罗汉堂,检测剩余次数,online_readonly,readonly_snapshot_needs_ui_verification,2
+b237,日常助手2 / 罗汉堂,开始刷取,free_flow_conditional,needs_review,1
+b239,日常助手2 / 地藏/虚空藏,检测剩余次数,online_readonly,readonly_snapshot_needs_ui_verification,2
+b243,日常助手2 / 地藏/虚空藏 / 地藏冥殿,执行地藏冥殿,free_flow_conditional,needs_review,1
+b247,日常助手2 / 地藏/虚空藏 / 虚空藏院,执行虚空藏院,free_flow_conditional,needs_review,1
+b252,日常助手2 / 太古秘境,检测剩余次数,online_readonly,readonly_snapshot_needs_ui_verification,2
+b253,日常助手2 / 太古秘境,开始刷取,free_flow_conditional,blocked_server_condition,1
+b256,日常助手2 / 悬赏任务 / 普通悬赏,接取并完成,free_flow_conditional,not_run,0
+b257,日常助手2 / 悬赏任务 / 普通悬赏,继续完成,free_flow_conditional,not_run,0
+b258,日常助手2 / 悬赏任务 / 普通悬赏,领奖,free_claim_conditional,needs_review,1
+b259,日常助手2 / 悬赏任务 / 普通悬赏,接取并完成,free_flow_conditional,not_run,0
+b260,日常助手2 / 悬赏任务 / 普通悬赏,继续完成,free_flow_conditional,not_run,0
+b261,日常助手2 / 悬赏任务 / 普通悬赏,领奖,free_claim_conditional,needs_review,1
+b262,日常助手2 / 悬赏任务 / 普通悬赏,接取并完成,free_flow_conditional,not_run,0
+b263,日常助手2 / 悬赏任务 / 普通悬赏,继续完成,free_flow_conditional,not_run,0
+b264,日常助手2 / 悬赏任务 / 普通悬赏,领奖,free_claim_conditional,needs_review,1
+b265,日常助手2 / 悬赏任务 / 普通悬赏,接取并完成,free_flow_conditional,not_run,0
+b266,日常助手2 / 悬赏任务 / 普通悬赏,继续完成,free_flow_conditional,not_run,0
+b267,日常助手2 / 悬赏任务 / 普通悬赏,领奖,free_claim_conditional,needs_review,1
+b268,日常助手2 / 悬赏任务 / 普通悬赏,接取并完成,free_flow_conditional,not_run,0
+b269,日常助手2 / 悬赏任务 / 普通悬赏,继续完成,free_flow_conditional,not_run,0
+b270,日常助手2 / 悬赏任务 / 普通悬赏,领奖,free_claim_conditional,needs_review,1
+b271,日常助手2 / 悬赏任务 / 普通悬赏,接取并完成,free_flow_conditional,not_run,0
+b272,日常助手2 / 悬赏任务 / 普通悬赏,继续完成,free_flow_conditional,not_run,0
+b273,日常助手2 / 悬赏任务 / 普通悬赏,领奖,free_claim_conditional,needs_review,1
+b274,日常助手2 / 悬赏任务 / 普通悬赏,接取并完成,free_flow_conditional,not_run,0
+b275,日常助手2 / 悬赏任务 / 普通悬赏,继续完成,free_flow_conditional,not_run,0
+b276,日常助手2 / 悬赏任务 / 普通悬赏,领奖,free_claim_conditional,needs_review,1
+b277,日常助手2 / 悬赏任务 / 普通悬赏,接取并完成,free_flow_conditional,not_run,0
+b278,日常助手2 / 悬赏任务 / 普通悬赏,继续完成,free_flow_conditional,not_run,0
+b279,日常助手2 / 悬赏任务 / 普通悬赏,领奖,free_claim_conditional,needs_review,1
+b280,日常助手2 / 悬赏任务 / 普通悬赏,刷新悬赏状态,online_readonly,passed_readonly,2
+b281,日常助手2 / 悬赏任务 / 普通悬赏,打满今日次数（自动接取/通关/领奖）,free_flow_conditional,response_received_unverified,1
+b284,日常助手2 / 悬赏任务 / 神域悬赏,刷新神域悬赏,online_readonly,passed_readonly,1
+b285,日常助手2 / 悬赏任务 / 神域悬赏,完成选中任务并领奖,free_flow_conditional,not_run,0
+b287,日常助手2 / 悬赏任务 / 呼风唤雨,使用并完成,paid_or_resource_mutation,not_run,0
+b288,日常助手2 / 悬赏任务 / 呼风唤雨,使用并完成,paid_or_resource_mutation,not_run,0
+b289,日常助手2 / 悬赏任务 / 呼风唤雨,刷新旗帜数量,online_readonly,readonly_snapshot_needs_ui_verification,1
+b292,洗练 / 高VIP保留洗练,读取／刷新当前存档,online_readonly,readonly_snapshot_needs_ui_verification,1
+b296,洗练 / 高VIP保留洗练,洗练一次并预览,paid_or_resource_mutation,not_run,0
+b297,洗练 / 高VIP保留洗练,替换为新属性,paid_or_resource_mutation,not_run,0
+b298,洗练 / 高VIP保留洗练,保留原属性,paid_or_resource_mutation,not_run,0
+b300,洗练 / 低VIP直接洗练,读取／刷新当前存档,online_readonly,readonly_snapshot_needs_ui_verification,1
+b304,洗练 / 低VIP直接洗练,直接洗练一次,paid_or_resource_mutation,not_run,0
+b305,洗练 / 低VIP直接洗练,替换为新属性,paid_or_resource_mutation,not_run,0
+b306,洗练 / 低VIP直接洗练,保留原属性,paid_or_resource_mutation,not_run,0
+b314,羽毛背包,刷新状态,online_readonly,readonly_snapshot_needs_ui_verification,1
+b315,羽毛背包,按品质选中,local_ui_or_config,observed_local_ui_changes,0
+b316,羽毛背包,全选,local_ui_or_config,observed_local_ui_changes,0
+b317,羽毛背包,清空选择,local_ui_or_config,observed_local_ui_changes,0
+b318,羽毛背包,一键分解选中,paid_or_resource_mutation,not_run,0
+b324,日常任务,刷新任务列表,online_readonly,readonly_snapshot_needs_ui_verification,1
+b325,日常任务,任务批量接取1,free_flow_conditional,not_run,0
+b326,日常任务,任务批量接取2,free_flow_conditional,not_run,0
+b327,日常任务,任务批量接取3,free_flow_conditional,not_run,0
+b328,日常任务,存为批量1,local_ui_or_config,blocked_login_precondition,0
+b329,日常任务,存为批量2,local_ui_or_config,blocked_login_precondition,0
+b330,日常任务,存为批量3,local_ui_or_config,blocked_login_precondition,0
+b331,日常任务,查看批量详情,local_ui_or_config,desktop_window_created_not_mobile_verified,0
+b332,日常任务,接取所选任务,free_flow_conditional,not_run,0
+b333,日常任务,自动完成并领奖,free_flow_conditional,not_run,0
+b334,日常任务,一键领取已完成任务,free_claim_conditional,blocked_server_condition,1
+b338,支线任务,刷新任务列表,online_readonly,readonly_snapshot_needs_ui_verification,1
+b339,支线任务,接取所选任务,free_flow_conditional,not_run,0
+b340,支线任务,自动完成并领奖,free_flow_conditional,not_run,0
+b341,支线任务,领取已完成任务,free_claim_conditional,needs_review,1
+b348,主线刷取 / 主线刷取,开始刷取,free_flow_conditional,not_run,0
+b358,主线刷取 / 隐藏BOSS,开始刷取,free_flow_conditional,not_run,0
+b368,主线刷取 / 隐藏关抓坐骑,开始免费捕获,free_flow_conditional,not_run,0
+b369,主线刷取 / 隐藏关抓坐骑,停止（完成当前次）,stop_control,passed_local_stop_event_only,0
+b373,主线通关,读取当前进度,online_readonly,readonly_snapshot_needs_ui_verification,1
+b374,主线通关,从未通关处继续,free_flow_conditional,not_run,0
+b375,主线通关,停止（完成当前关）,stop_control,passed_local_stop_event_only,0
+b379,噩梦,停止扫荡,stop_control,passed_local_stop_event_only,0
+b384,噩梦,开始刷取,free_flow_conditional,not_run,0
+b389,神域/镜域,停止扫荡,stop_control,passed_local_stop_event_only,0
+b394,神域/镜域,开始刷取,free_flow_conditional,blocked_server_condition,1
+b399,打造刷属性,开始打造刷属性,paid_or_resource_mutation,not_run,0
+b400,打造刷属性,刷新材料,online_readonly,readonly_snapshot_needs_ui_verification,2
+b406,宠物装备副本,检测避水珠,online_readonly,readonly_snapshot_needs_ui_verification,2
+b407,宠物装备副本,刷取当前将军,free_flow_conditional,not_run,0
+b408,宠物装备副本,宠物副本批量1,free_flow_conditional,not_run,0
+b409,宠物装备副本,宠物副本批量2,free_flow_conditional,not_run,0
+b410,宠物装备副本,宠物副本批量3,free_flow_conditional,not_run,0
+b411,宠物装备副本,存为宠物1,local_ui_or_config,blocked_login_precondition,0
+b412,宠物装备副本,存为宠物2,local_ui_or_config,blocked_login_precondition,0
+b413,宠物装备副本,存为宠物3,local_ui_or_config,blocked_login_precondition,0
+b414,宠物装备副本,查看批量详情,local_ui_or_config,desktop_window_created_not_mobile_verified,0
+b418,宠物装备副本 / 神兽森林·鱼将军 / 赤鲤巢穴,刷取这一关,free_flow_conditional,not_run,0
+b421,宠物装备副本 / 神兽森林·鱼将军 / 黄尝巢穴,刷取这一关,free_flow_conditional,not_run,0
+b424,宠物装备副本 / 神兽森林·鱼将军 / 白鳝巢穴,刷取这一关,free_flow_conditional,not_run,0
+b427,宠物装备副本 / 神兽森林·鱼将军 / 乌鲳巢穴,刷取这一关,free_flow_conditional,not_run,0
+b431,宠物装备副本 / 空桑谷 / 桃花林,刷取这一关,free_flow_conditional,passed_live_reported,2
+b434,宠物装备副本 / 空桑谷 / 雷云台,刷取这一关,free_flow_conditional,blocked_server_condition,2
+b437,宠物装备副本 / 空桑谷 / 盘根窟,刷取这一关,free_flow_conditional,interrupted_unconfirmed,2
+b440,宠物装备副本 / 空桑谷 / 流萤森,刷取这一关,free_flow_conditional,blocked_server_condition,1
+b444,宠物装备副本 / 月华境 / 炼狱海,刷取这一关,free_flow_conditional,blocked_server_condition,1
+b447,宠物装备副本 / 月华境 / 幽野林,刷取这一关,free_flow_conditional,blocked_server_condition,1
+b450,宠物装备副本 / 月华境 / 风雪原,刷取这一关,free_flow_conditional,blocked_server_condition,1
+b453,宠物装备副本 / 月华境 / 碧水潭,刷取这一关,free_flow_conditional,blocked_server_condition,1
+b457,宠物装备副本 / 云隐渊 / 云武台,刷取这一关,free_flow_conditional,blocked_server_condition,1
+b460,宠物装备副本 / 云隐渊 / 熔心廊,刷取这一关,free_flow_conditional,blocked_server_condition,1
+b463,宠物装备副本 / 云隐渊 / 咒石岭,刷取这一关,free_flow_conditional,blocked_server_condition,1
+b466,宠物装备副本 / 云隐渊 / 罡风崖,刷取这一关,free_flow_conditional,blocked_by_test_policy,1
+b470,宠物装备副本 / 万灵馆 / 静行,刷取这一关,free_flow_conditional,not_run,0
+b473,宠物装备副本 / 万灵馆 / 静武,刷取这一关,free_flow_conditional,not_run,0
+b476,宠物装备副本 / 万灵馆 / 静磐,刷取这一关,free_flow_conditional,not_run,0
+b479,宠物装备副本 / 万灵馆 / 静幻,刷取这一关,free_flow_conditional,not_run,0
+b483,坐骑副本,停止扫荡,stop_control,passed_local_stop_event_only,0
+b484,坐骑副本,坐骑副本批量1,free_flow_conditional,not_run,0
+b485,坐骑副本,坐骑副本批量2,free_flow_conditional,not_run,0
+b486,坐骑副本,坐骑副本批量3,free_flow_conditional,not_run,0
+b487,坐骑副本,存为坐骑1,local_ui_or_config,blocked_login_precondition,0
+b488,坐骑副本,存为坐骑2,local_ui_or_config,blocked_login_precondition,0
+b489,坐骑副本,存为坐骑3,local_ui_or_config,blocked_login_precondition,0
+b490,坐骑副本,查看批量详情,local_ui_or_config,desktop_window_created_not_mobile_verified,0
+b496,坐骑副本,检测剩余次数,online_readonly,readonly_snapshot_needs_ui_verification,1
+b497,坐骑副本,刷取当前层,free_flow_conditional,failed_network_or_request,1
+b501,坐骑副本,检测剩余次数,online_readonly,readonly_snapshot_needs_ui_verification,1
+b502,坐骑副本,刷取当前层,free_flow_conditional,failed_network_or_request,1
+b506,坐骑副本 / 悲鸣冰川 / 冰封层,刷取这一层,free_flow_conditional,blocked_server_condition,1
+b509,坐骑副本 / 悲鸣冰川 / 水岩层,刷取这一层,free_flow_conditional,failed_network_or_request,1
+b517,坐骑副本 / 冰川（熔岩层）,检测剩余次数,online_readonly,readonly_snapshot_needs_ui_verification,1
+b518,坐骑副本 / 冰川（熔岩层）,刷取熔岩层,free_flow_conditional,blocked_server_condition,1
+b522,坐骑副本 / 枯焰流沙 / 沙底层,刷取这一层,free_flow_conditional,failed_network_or_request,1
+b525,坐骑副本 / 枯焰流沙 / 沙暴层,刷取这一层,free_flow_conditional,blocked_by_test_policy,1
+b528,坐骑副本 / 枯焰流沙 / 寒沙层,刷取这一层,free_flow_conditional,blocked_by_test_policy,1
+b531,坐骑副本 / 枯焰流沙 / 流沙层,刷取这一层,free_flow_conditional,failed_network_or_request,1
+b535,坐骑副本 / 迷雾沮泽 / 藤蔓层,刷取这一层,free_flow_conditional,blocked_server_condition,1
+b538,坐骑副本 / 迷雾沮泽 / 毒雾层,刷取这一层,free_flow_conditional,blocked_by_test_policy,1
+b541,坐骑副本 / 迷雾沮泽 / 沼泽层,刷取这一层,free_flow_conditional,blocked_by_test_policy,1
+b544,坐骑副本 / 迷雾沮泽 / 鬼火层,刷取这一层,free_flow_conditional,blocked_by_test_policy,1
+b548,坐骑副本 / 丰花原野 / 丰草层,刷取这一层,free_flow_conditional,blocked_by_test_policy,1
+b551,坐骑副本 / 丰花原野 / 繁花层,刷取这一层,free_flow_conditional,blocked_server_condition,1
+b554,坐骑副本 / 丰花原野 / 河谷层,刷取这一层,free_flow_conditional,blocked_server_condition,1
+b557,坐骑副本 / 丰花原野 / 云顶层,刷取这一层,free_flow_conditional,blocked_server_condition,1
+b560,时光之舟 / 时光重现,重置,paid_or_resource_mutation,not_run,0
+b561,时光之舟 / 时光重现,打开设置,desktop_dialog,not_run,0
+b562,时光之舟 / 时光重现,重置,paid_or_resource_mutation,not_run,0
+b563,时光之舟 / 时光重现,打开设置,desktop_dialog,not_run,0
+b564,时光之舟 / 时光重现,重置,paid_or_resource_mutation,not_run,0
+b565,时光之舟 / 时光重现,打开设置,desktop_dialog,not_run,0
+b566,时光之舟 / 时光重现,重置,paid_or_resource_mutation,not_run,0
+b567,时光之舟 / 时光重现,打开设置,desktop_dialog,not_run,0
+b568,时光之舟 / 时光重现,重置,paid_or_resource_mutation,not_run,0
+b569,时光之舟 / 时光重现,打开设置,desktop_dialog,not_run,0
+b570,时光之舟 / 时光重现,重置,paid_or_resource_mutation,not_run,0
+b571,时光之舟 / 时光重现,打开设置,desktop_dialog,not_run,0
+b572,时光之舟 / 时光重现,重置,paid_or_resource_mutation,not_run,0
+b573,时光之舟 / 时光重现,打开设置,desktop_dialog,not_run,0
+b574,时光之舟 / 时光重现,重置,paid_or_resource_mutation,not_run,0
+b575,时光之舟 / 时光重现,打开设置,desktop_dialog,not_run,0
+b576,时光之舟 / 时光重现,重置,paid_or_resource_mutation,not_run,0
+b577,时光之舟 / 时光重现,打开设置,desktop_dialog,not_run,0
+b578,时光之舟 / 时光重现,重置,paid_or_resource_mutation,not_run,0
+b579,时光之舟 / 时光重现,打开设置,desktop_dialog,not_run,0
+b580,时光之舟 / 时光重现,重置,paid_or_resource_mutation,not_run,0
+b581,时光之舟 / 时光重现,打开设置,desktop_dialog,not_run,0
+b582,时光之舟 / 时光重现,重置,paid_or_resource_mutation,not_run,0
+b583,时光之舟 / 时光重现,打开设置,desktop_dialog,not_run,0
+b584,时光之舟 / 时光重现,重置,paid_or_resource_mutation,not_run,0
+b585,时光之舟 / 时光重现,打开设置,desktop_dialog,not_run,0
+b586,时光之舟 / 时光重现,重置,paid_or_resource_mutation,not_run,0
+b587,时光之舟 / 时光重现,打开设置,desktop_dialog,not_run,0
+b588,时光之舟 / 时光重现,重置,paid_or_resource_mutation,not_run,0
+b589,时光之舟 / 时光重现,打开设置,desktop_dialog,not_run,0
+b590,时光之舟 / 时光重现,重置,paid_or_resource_mutation,not_run,0
+b591,时光之舟 / 时光重现,打开设置,desktop_dialog,not_run,0
+b592,时光之舟 / 时光重现,重置,paid_or_resource_mutation,not_run,0
+b593,时光之舟 / 时光重现,打开设置,desktop_dialog,not_run,0
+b594,时光之舟 / 时光重现,重置,paid_or_resource_mutation,not_run,0
+b595,时光之舟 / 时光重现,打开设置,desktop_dialog,not_run,0
+b596,时光之舟 / 时光重现,重置,paid_or_resource_mutation,not_run,0
+b597,时光之舟 / 时光重现,打开设置,desktop_dialog,not_run,0
+b598,时光之舟 / 时光重现,刷新状态,online_readonly,passed_readonly,1

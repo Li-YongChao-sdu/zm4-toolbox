@@ -1,0 +1,1585 @@
+diff --git a/.gitignore b/.gitignore
+new file mode 100644
+--- /dev/null
++++ b/.gitignore
+@@ -0,0 +1,16 @@
++.gradle/
++**/build/
++local.properties
++key.properties
++*.jks
++*.keystore
++*.apk
++**/__pycache__/
++*.pyc
++**/logs/
++**/runtime/
++**/accounts/
++**/mobile_data/
++*.log
++*.jsonl
++*.sqlite3
+diff --git a/README.md b/README.md
+--- a/README.md
++++ b/README.md
+@@ -1,142 +1,19 @@
+-# 安卓 APK 工程（Chaquopy + WebView）
++# 造梦西游4工具箱 Android
+ 
+-这个目录是「手机版」的离线打包骨架：把 CPython 和仓库里的 Python 代码一起塞进 APK，
+-启动时在本机 `127.0.0.1` 起 HTTP 服务，WebView 加载 `mobile/web` 的界面。
++Android WebView 界面，内嵌 Python 3.12 核心。
+ 
+-> ✅ **已实际编译通过**（2026-11-14，Windows + JDK 17 + SDK 34 + Chaquopy 16 + Python 3.12）：
+-> `mobile/apk/ZM4-Toolbox-v0.4.0-arm64-debug.apk`（15.7 MB，arm64-v8a，debug 签名）。
+-> 下面记录的是这次真实构建用的参数，照着做即可复现。
++## 构建
+ 
+----
++需要 JDK 17、Android SDK 35 和桌面 Python 3.12。
++设置 `JAVA_HOME`、`ANDROID_HOME`；Python 不在 PATH 时，将 `ZM4_BUILD_PYTHON` 设为 Python 可执行文件路径。
+ 
+-## 一、前置条件
++```powershell
++.\gradlew.bat -PcollabTest assembleDebug
++```
+ 
+-| 项目 | 版本 | 说明 |
+-| --- | --- | --- |
+-| Android Studio | Koala (2024.1) 或更新 | 自带 JDK 17、SDK 34 |
+-| Android SDK | API 34 | Studio 会提示安装 |
+-| Python（打包机） | **3.12**（必须与 `version` 一致） | Chaquopy 用它构建内嵌解释器；**不是**手机上的 Python；3.13+/3.15 不被 Chaquopy 16 支持 |
+-| 网络 | 可访问 Maven / PyPI | 首次构建要下载依赖 |
++默认构建 ARM64 APK，输出位于 `app/build/outputs/apk/debug/`。
++`-PcollabTest` 使用独立包名 `com.zm4.toolbox.collabtest`，可与原版并存。
++模拟器版本可另加 `-PcollabEmulator`，构建 x86_64 APK。
+ 
+-注意：Chaquopy 不支持在 arm64 的 Windows 上跑，普通 x64 Windows 正常。
+-
+----
+-
+-## 二、构建步骤
+-
+-1. 在仓库根目录同步代码进工程：
+-
+-   ```powershell
+-   py -3 mobile/android/sync_python.py
+-   ```
+-
+-   会在 `app/src/main/python/` 生成：
+-
+-   ```
+-   app/src/main/python/
+-   ├─ zm4_android.py          Chaquopy 入口
+-   ├─ zm4_client.py ...       复用模块
+-   ├─ pypomelo/               协议层
+-   ├─ output_cg1_20260921_1_2/ 用到的配置表
+-   └─ mobile/
+-      ├─ server/              手机版后端
+-      ├─ bridge/              桌面版界面桥（全部功能）
+-      └─ web/                 手机版界面
+-   ```
+-
+-2. 打开 Android Studio → **Open** → 选择 `mobile/android` 目录，等待 Gradle Sync。
+-
+-3. 修改 `app/build.gradle.kts` 里的 Python 版本与路径（**两处必须一致**）：
+-
+-   ```kotlin
+-   chaquopy {
+-       defaultConfig {
+-           version = "3.12"   // 手机里跑的 Python 版本
+-           buildPython("C:/Users/你/AppData/Local/Programs/Python/Python312/python.exe")
+-           pip {
+-               install("requests")
+-               // 国内网络可加：options("--index-url", "https://pypi.tuna.tsinghua.edu.cn/simple")
+-           }
+-       }
+-   }
+-   ```
+-
+-   - 不写 `version` 时 Chaquopy 16 会默认用 **3.8**，打出来的 `libpython3.8.so` 会让 3.10+ 语法的代码直接崩；
+-   - `buildPython` 的次版本必须与 `version` 相同，否则构建日志会提示
+-     `Failed to compile to .pyc format`。
+-
+-4. 一键构建（等价于手动跑 `gradle assembleDebug`）：
+-
+-   ```powershell
+-   powershell -ExecutionPolicy Bypass -File mobile/android/build_apk.ps1
+-   ```
+-
+-   产物在 `app/build/outputs/apk/debug/app-debug.apk`。
+-
+-4. 连手机开 USB 调试，点 Run；或 **Build → Build Bundle(s)/APK(s) → Build APK(s)**。
+-
+-5. 首次启动会解压 Python 资产，**白屏 5–20 秒**属正常，之后进入界面。
+-
+----
+-
+-## 三、工程里各文件在干什么
+-
+-| 文件 | 作用 |
+-| --- | --- |
+-| `app/src/main/java/com/zm4/toolbox/MainActivity.kt` | 启动 Python、起服务、装 WebView |
+-| `app/src/main/python/mobile/bridge/fake_tk.py` | 无显示 Tk 垫片：手机上没有 tkinter 也能建出桌面版界面 |
+-| `app/src/main/python/zm4_android.py` | 用 `ThreadingHTTPServer` 在 127.0.0.1 随机端口起服务，返回端口 |
+-| `app/build.gradle.kts` | Chaquopy 配置：`buildPython`、pip 依赖、abiFilters |
+-| `AndroidManifest.xml` | INTERNET 权限、`usesCleartextTraffic`（本机 http 需要） |
+-
+-只监听 `127.0.0.1`，所以 APK 里不需要 PIN，也不会被同 WiFi 的其他设备访问。
+-
+----
+-
+-## 四、常见问题
+-
+-**1. `Python version 3.x not found` / buildPython 报错**
+-填绝对路径，并用正斜杠；确认那个 Python 能 `pip install` 东西。
+-
+-**2. `requests` 安装失败**
+-先确认网络能访问 PyPI；公司网络需要配代理时，在 `gradle.properties` 里加
+-`systemProp.https.proxyHost` 等，或在 `pip { install("requests") }` 前加
+-`pip { options("--index-url", "https://pypi.tuna.tsinghua.edu.cn/simple") }`。
+-
+-**3. 账号密码登录报 `No module named 'Crypto'`**
+-pycryptodome 是 C 扩展，Chaquopy 不一定有轮子。**用 Cookie 登录即可**，功能不受影响。
+-要支持账密登录，可以在桌面版把 `ptlogin_login.encrypt_password` 的结果算好再填 Cookie。
+-
+-**4. 任务报 `FileNotFoundError: ... output_cg1_...`**
+-`sync_python.py` 只复制了手机版任务用到的 3 张配置表。接入新功能时把对应
+-`*___Xxx.xml.json` 加进 `CONFIG_FILES` 再同步。
+-
+-**5. 「全部」页一直转圈 / 加载失败**
+-第一次进入要把桌面版界面建起来：电脑约 1 秒，手机 3–10 秒。若报错，看 `adb logcat` 里
+-`zm4_bridge` 的输出；常见原因是缺少某个配置表（往 `sync_python.py` 的 `CONFIG_FILES` 里加）。
+-
+-**6. `libpython3.8.so` / 装上闪退在 import**
+-没有设置 `chaquopy { defaultConfig { version = "3.12" } }`，Chaquopy 默认打了 3.8。
+-本仓库代码用了 3.10+ 语法（`str | None`），必须 3.12。
+-
+-**7. APK 太大**
+-默认只打 `arm64-v8a` + `armeabi-v7a`；还可以只留 `arm64-v8a`（新手机都支持），
+-体积能再减一小半。Python 运行时本身约 20–30 MB。
+-
+-**8. 启动白屏 / 闪退**
+-用 `adb logcat | findstr zm4` 看 Python 异常；最常见是资产没同步、
+-或者 `zm4_android.start()` 里 `sys.path` 少了目录。
+-
+-**9. 想改端口或加 PIN**
+-改 `zm4_android.py` 里的 `ThreadingHTTPServer(("127.0.0.1", 0), Handler)`，
+-把 0 换成固定端口；APK 版一般不需要 PIN。
+-
+----
+-
+-## 五、后续演进
+-
+-- **按需裁剪**：只保留要用的任务模块，体积和启动时间都会更好。
+-- **接入更多功能**：把 `ToolBoxApp` 里和 UI 绑定的逻辑抽成无界面函数，
+-  在 `zm4_tasks.py` 注册即可（见 `mobile/README.md` 第七节）。
+-- **换成原生 UI**：协议层已经是纯 Python，若以后想用 Kotlin + Compose 重写界面，
+-  可以保留本工程的 HTTP 接口，把 WebView 换成 Compose 页面。
++应用源码位于 `app/src/main/`；Python 核心和网页位于 `app/src/main/python/`。
++首次构建需要下载 Gradle、Android 插件及 Python 依赖。
+diff --git a/app/build.gradle.kts b/app/build.gradle.kts
+--- a/app/build.gradle.kts
++++ b/app/build.gradle.kts
+@@ -6,18 +6,19 @@
+ 
+ android {
+     namespace = "com.zm4.toolbox"
+-    compileSdk = 34
++    compileSdk = 35
+ 
+     defaultConfig {
+-        applicationId = "com.zm4.toolbox"
++        applicationId = if (providers.gradleProperty("collabTest").isPresent) "com.zm4.toolbox.collabtest" else "com.zm4.toolbox"
++        manifestPlaceholders["appLabel"] = if (providers.gradleProperty("collabTest").isPresent) "造四工具箱（协作测试）" else "@string/app_name"
+         minSdk = 24
+         targetSdk = 34
+-        versionCode = 27
+-        versionName = "0.4.26"
++        versionCode = 28
++        versionName = "0.4.26-collab2"
+ 
+         // 先只打 arm64（现在手机基本都是 64 位），体积和构建时间都省一半
+         ndk {
+-            abiFilters += listOf("arm64-v8a")
++            abiFilters += if (providers.gradleProperty("collabEmulator").isPresent) listOf("x86_64") else listOf("arm64-v8a")
+         }
+     }
+ 
+@@ -44,10 +45,21 @@
+     defaultConfig {
+         // 手机里运行的 Python 版本（必须和 buildPython 的次版本一致）
+         version = "3.12"
+-        buildPython("C:/Users/Admin/Downloads/zm4-toolbox-main/buildtools/py312/python.exe")
++        buildPython(System.getenv("ZM4_BUILD_PYTHON") ?: "python")
+         pip {
+             // 只装纯 Python 依赖；pycryptodome 是 C 扩展，安卓端先用 Cookie 登录即可
+             install("requests")
+         }
+     }
+ }
++
++val checkPythonSourceData by tasks.registering {
++    doLast {
++        val runtimeFiles = fileTree("src/main/python") {
++            include("**/logs/**", "**/accounts/**", "**/runtime/**", "**/mobile_data/**")
++            include("**/*.log", "**/*.jsonl", "**/*.sqlite3", "**/*private*.json", "**/account*.json")
++        }.files
++        check(runtimeFiles.isEmpty()) { "Python源码目录含本地运行数据，请移走后再打包。" }
++    }
++}
++tasks.named("preBuild") { dependsOn(checkPythonSourceData) }
+diff --git a/app/src/main/AndroidManifest.xml b/app/src/main/AndroidManifest.xml
+--- a/app/src/main/AndroidManifest.xml
++++ b/app/src/main/AndroidManifest.xml
+@@ -11,7 +11,7 @@
+ 
+     <application
+         android:allowBackup="true"
+-        android:label="@string/app_name"
++        android:label="${appLabel}"
+         android:usesCleartextTraffic="true"
+         android:theme="@style/Theme.ZM4">
+ 
+diff --git a/app/src/main/python/inventory_warehouse.py b/app/src/main/python/inventory_warehouse.py
+--- a/app/src/main/python/inventory_warehouse.py
++++ b/app/src/main/python/inventory_warehouse.py
+@@ -3,7 +3,6 @@
+ import json
+ from pathlib import Path
+ from decimal import Decimal, ROUND_CEILING
+-from types import SimpleNamespace
+ 
+ from league_garden import prop_config
+ 
+@@ -292,15 +291,13 @@
+             message = ''
+             attempted = False
+             invalidate = False
+-            # Freeze the login client for this operation, even if the UI switches account.
+-            owner = SimpleNamespace(client=client, current_save={'index': slot})
+-
+             def reconnect():
+                 nonlocal flow
+                 if flow:
+                     flow.disconnect()
+                     flow = None
+-                flow, _, scene = type(app)._connect_and_enter(owner, slot)
++                # 使用真正应用对象的连接方法，并由已有参数阻止后台任务连到新账号。
++                flow, _, scene = app._connect_and_enter(slot, expected_client=client)
+                 if scene.get('code') != 200:
+                     raise RuntimeError('进入存档失败')
+                 return inspect_inventory(flow, scene)
+diff --git a/app/src/main/python/league_welfare.py b/app/src/main/python/league_welfare.py
+--- a/app/src/main/python/league_welfare.py
++++ b/app/src/main/python/league_welfare.py
+@@ -9,12 +9,38 @@
+         raise RuntimeError(str(r.get('error') or '请求失败：' + route))
+     return r
+ def config():
+-    root = Path(__file__).resolve().parent / 'config_review_20261012_2/decoded'
++    base = Path(__file__).resolve().parent
++    tables = ('Union', 'BuffScene', 'Common')
++    paths = None
++    for root in (base / 'config_review_20261012_2/decoded',
++                 base / 'output_cg1_20260921_1_2'):
++        candidates = {name: list(root.glob('*___' + name + '.xml.json')) for name in tables}
++        if all(len(candidates[name]) == 1 for name in tables):
++            paths = {name: candidates[name][0] for name in tables}
++            break
++    if paths is None:
++        raise RuntimeError('缺少联盟Buff完整配置：Union / BuffScene / Common')
+     def read(name):
+-        paths = list(root.glob('*___' + name + '.xml.json'))
+-        if len(paths) != 1: raise RuntimeError('缺少配置：' + name)
+-        return json.loads(paths[0].read_text(encoding='utf-8-sig'))['RECORD']
+-    return read('Union'), read('BuffScene'), int(read('Common')['unionBuffDayNum'])
++        try:
++            data = json.loads(paths[name].read_text(encoding='utf-8-sig'))
++        except (OSError, ValueError) as error:
++            raise RuntimeError('联盟Buff配置读取失败：' + name) from error
++        if not isinstance(data, dict) or 'RECORD' not in data:
++            raise RuntimeError('联盟Buff配置格式错误：' + name + ' 缺少RECORD')
++        return data['RECORD']
++    unions, buffs, common = read('Union'), read('BuffScene'), read('Common')
++    for name, rows, required in (
++            ('Union', unions, {'id', 'buffSceneId'}),
++            ('BuffScene', buffs, {'id', 'attributes', 'consumeParam', 'buffEffect', 'isPercent'})):
++        if (not isinstance(rows, list) or not rows
++                or any(not isinstance(row, dict) or not required.issubset(row) for row in rows)):
++            raise RuntimeError('联盟Buff配置格式错误：' + name + ' 列表或必需字段缺失')
++    if not isinstance(common, dict) or 'unionBuffDayNum' not in common:
++        raise RuntimeError('联盟Buff配置缺少免费额度字段：Common.unionBuffDayNum')
++    limit = common['unionBuffDayNum']
++    if type(limit) not in (str, int) or not str(limit).isdigit():
++        raise RuntimeError('联盟Buff免费额度无效：Common.unionBuffDayNum')
++    return unions, buffs, int(limit)
+ def inspect(flow, choice='掉宝率'):
+     if choice not in ATTRS: raise ValueError('无效Buff')
+     unions, buffs, limit = config()
+diff --git a/app/src/main/python/mobile/bridge/fake_tk.py b/app/src/main/python/mobile/bridge/fake_tk.py
+--- a/app/src/main/python/mobile/bridge/fake_tk.py
++++ b/app/src/main/python/mobile/bridge/fake_tk.py
+@@ -534,19 +534,28 @@
+     def selection(self):
+         return tuple(sorted(self._selected))
+ 
++    def _selection_items(self, items):
++        for item in items:
++            if isinstance(item, (tuple, list)):
++                yield from self._selection_items(item)
++            elif str(item) in self._rows:
++                yield str(item)
++
+     def selection_set(self, *items):
+-        for item in items:
+-            self._selected.add(str(item))
++        # ttk 既接受多个 iid，也接受 get_children() 返回的单个 tuple/list。
++        self._selected = set(self._selection_items(items))
+         self._fire_select()
+ 
++    def selection_add(self, *items):
++        self._selected.update(self._selection_items(items))
++        self._fire_select()
++
+     def selection_remove(self, *items):
+-        for item in items:
+-            self._selected.discard(str(item))
++        self._selected.difference_update(self._selection_items(items))
+         self._fire_select()
+ 
+     def selection_toggle(self, *items):
+-        for item in items:
+-            item = str(item)
++        for item in self._selection_items(items):
+             self._selected.discard(item) if item in self._selected else self._selected.add(item)
+         self._fire_select()
+ 
+@@ -556,7 +565,49 @@
+     def _fire_select(self):
+         _fire(self.__dict__.get("_bindings"), "<<TreeviewSelect>>", self)
+ 
+-    def set(self, *args, **kwargs):
++    def set(self, item, column=None, value=None):
++        """读写数据列；更新单列时保留同一行的其他值与 tags。"""
++        row = self._rows.get(str(item))
++        columns = self._options.get("columns", ())
++        columns = columns.split() if isinstance(columns, str) else list(columns)
++        values = list(row.get("values", ())) if row is not None else []
++        if column is None:
++            return {name: values[index] if index < len(values) else ""
++                    for index, name in enumerate(columns)} if row is not None else {}
++
++        def data_index(identifier):
++            # 数字是从 0 开始的数据列；列名可以是任意字符串。
++            if identifier in columns:
++                return columns.index(identifier)
++            try:
++                index = int(identifier)
++            except (TypeError, ValueError):
++                return None
++            return index if 0 <= index < len(columns) else None
++
++        identifier = str(column)
++        if identifier.startswith("#"):
++            # #1 是第一显示数据列，#0 是树标签列，不在 values 中。
++            display = self._options.get("displaycolumns", "#all")
++            display = display.split() if isinstance(display, str) else list(display)
++            if display == ["#all"]:
++                display = list(range(len(columns)))
++            try:
++                position = int(identifier[1:]) - 1
++                index = data_index(display[position]) if 0 <= position < len(display) else None
++            except ValueError:
++                index = None
++        else:
++            index = data_index(column)
++
++        # 其余垫片方法对失效行/列保持宽容，这里也不让延迟界面回调崩溃。
++        if row is None or index is None:
++            return "" if value is None else None
++        if value is None:
++            return values[index] if index < len(values) else ""
++        values.extend([""] * max(0, index + 1 - len(values)))
++        values[index] = value
++        row["values"] = tuple(values)
+         return None
+ 
+ 
+diff --git a/app/src/main/python/mobile/bridge/zm4_bridge.py b/app/src/main/python/mobile/bridge/zm4_bridge.py
+--- a/app/src/main/python/mobile/bridge/zm4_bridge.py
++++ b/app/src/main/python/mobile/bridge/zm4_bridge.py
+@@ -5,6 +5,7 @@
+ 不需要把 6 万行界面逻辑重写一遍；桌面版以后加了功能，手机端自动跟着有。
+ """
+ import os
++import re
+ import sys
+ import threading
+ import time
+@@ -26,6 +27,17 @@
+ IDLE_AFTER = 3.0        # 多久没有新日志就认为这一轮跑完了
+ IDLE_WITH_THREADS = 75.0  # 还有线程活着（例如在等网络）时，最多再多等这么久（手机网络慢）
+ MAX_RUN_SECONDS = 600.0
++
++class BridgeStopped(RuntimeError):pass
++
++def _has_failure_signal(message):
++    for line in str(message).splitlines():
++        # A zero failure count in a success summary is not an error report.
++        if '成功' in line:
++            line = re.sub(r'失败(?:或待核实)?\s*[:：]?\s*0(?!\d)(?:次|项|个|局)?', '', line)
++        if any(word in line for word in ('失败', '异常', '错误')):
++            return True
++    return False
+ 
+ 
+ def install_headless_tk():
+@@ -218,6 +230,8 @@
+     # ------------------------------------------------------------------ 日志
+     def _capture_log(self, message, level="info"):
+         self._last_activity = time.monotonic()
++        if hasattr(self,'_run_messages') and (level == 'error' or _has_failure_signal(message)):
++            self._run_messages.append(str(message)[:200])
+         for line in str(message).splitlines():
+             self._log(line, level)
+ 
+@@ -228,6 +242,7 @@
+             def handler(title=None, message=None, **kwargs):
+                 text = "%s：%s" % (title, message) if title else str(message)
+                 self._last_activity = time.monotonic()
++                if kind=='showerror' and hasattr(self,'_run_messages'):self._run_messages.append(text[:200])
+                 self._log("[弹窗·%s] %s" % (kind, text),
+                           "warn" if kind in ("showwarning", "showerror") else "info")
+                 return default
+@@ -790,6 +805,7 @@
+                 raise KeyError("按钮不存在：%s" % bid)
+             text = (widget._text or "").strip()
+         self.sync_session(session)
++        self._run_messages=[]
+         self._last_activity = time.monotonic()
+         self._log("▶ %s" % text, "step")
+         token = object()
+@@ -800,16 +816,20 @@
+             try:
+                 widget.invoke()
+             except Exception as error:
+-                # 按钮自己就失败了，不会有后台线程继续干活，直接收尾
++                # 回调可能先派生线程再抛错，仍需等业务线程收尾。
+                 self._log("✗ %s：%s" % (text, error), "error")
+                 self._log(traceback.format_exc(limit=6), "error")
++                self._drain_until_idle(stop)
+                 raise
+             self._drain_until_idle(stop)
+         finally:
+             _RUN_TOKEN[0] = previous
+             self._current_token = None
+-        self._log("✓ %s 已提交" % text, "ok")
+-        return {"button": text}
++        if stop is not None and stop.is_set():
++            raise BridgeStopped('已停止；当前桌面线程已结束，结果请核查日志')
++        uncertain=bool(self._run_messages)
++        self._log('%s：%s'%(text,'存在异常日志，结果待核查' if uncertain else '回调已结束；未自动认定业务成功'),'warn')
++        return {'button':text,'status':'needs_review' if uncertain else 'submitted','verified':False}
+ 
+     # ------------------------------------------------------------- after 队列
+     def _start_pump(self):
+@@ -847,6 +867,7 @@
+                 if thread.is_alive() and thread.name not in skip
+                 # pypomelo 的心跳用 threading.Timer 定时重排；连接没断时会一直活着，
+                 # 不能当成"任务还在跑"，否则界面会一直显示正在执行
++                and 'process_request_thread' not in thread.name
+                 and not isinstance(thread, threading.Timer)
+                 and thread.name not in self._baseline_threads
+                 and (token is None or getattr(thread, "_zm4_run_token", None) is token)]
+@@ -859,9 +880,16 @@
+         """
+         deadline = time.monotonic() + MAX_RUN_SECONDS
+         quiet_since = None
+-        while time.monotonic() < deadline:
+-            if stop is not None and stop.is_set():
+-                break
++        warned = False
++        while True:
++            if time.monotonic() > deadline and not warned:
++                self._log('桌面任务仍未收尾，保持忙碌状态；请勿重复启动', 'warn')
++                warned = True
++            stopping = stop is not None and stop.is_set()
++            if stopping:
++                for name, value in vars(self.app).items():
++                    if isinstance(value, threading.Event) and any(tag in name.lower() for tag in ('stop', 'abort', 'cancel')):
++                        value.set()
+             if self._worker_threads():
+                 quiet_since = None
+             else:
+@@ -878,4 +906,4 @@
+         if stop is not None and stop.is_set():
+             self._log("[全部功能] 已停止", "warn")
+         elif time.monotonic() < deadline:
+-            self._log("[全部功能] 任务已完成，自动停止", "ok")
++            self._log("[全部功能] 线程已结束，业务结果请核查日志", "info")
+diff --git a/app/src/main/python/mobile/server/zm4_collaboration.py b/app/src/main/python/mobile/server/zm4_collaboration.py
+new file mode 100644
+--- /dev/null
++++ b/app/src/main/python/mobile/server/zm4_collaboration.py
+@@ -0,0 +1,61 @@
++"""Mobile collaboration additions; no game protocol changes."""
++import base64,json,secrets,threading,time
++from pathlib import Path
++
++class Captcha:
++    def __init__(self):self.lock=threading.RLock();self.current=None
++    def public(self):
++        with self.lock:
++            c=self.current
++            return {'id':c['id'],'image':c['image']} if c and not c['event'].is_set() else None
++    def answer(self,ident,text):
++        if not isinstance(text,str) or (text!='__REFRESH__' and len(text)>16):return False
++        with self.lock:
++            c=self.current
++            if not c or c['id']!=ident or c['event'].is_set():return False
++            c['answer']=text;c['event'].set();return True
++    def prompt(self,verification,loader,stop):
++        while not stop.is_set():
++            image=base64.b64encode(loader()).decode('ascii')
++            c={'id':secrets.token_hex(16),'image':image,'event':threading.Event(),'answer':None}
++            with self.lock:self.current=c
++            deadline=time.monotonic()+180
++            try:
++                while not c['event'].wait(.2):
++                    if stop.is_set() or time.monotonic()>deadline:return None
++                if stop.is_set():return None
++                if c['answer']=='__REFRESH__':continue
++                return c['answer'] or None
++            finally:
++                with self.lock:
++                    if self.current is c:self.current=None
++        return None
++
++class DailyPlan:
++    def __init__(self,folder):self.path=Path(folder)/'mobile_daily_plan.json'
++    def validate(self,steps,allowed):
++        if not isinstance(steps,list) or len(steps)>30:raise ValueError('方案最多30项')
++        result=[]
++        for row in steps:
++            if not isinstance(row,dict) or set(row)!={'id','params'} or not isinstance(row['id'],str) or row['id'] not in allowed or row['id']=='daily.run':raise ValueError('方案包含未开放任务')
++            params=row['params']
++            if not isinstance(params,dict) or any(type(v) not in (str,int,float,bool) for v in params.values()):raise ValueError('参数格式错误')
++            allowed_params={'limit'} if row['id']=='secret.shop' else set()
++            if set(params)-allowed_params:raise ValueError('任务含未知参数')
++            if params.get('limit') not in (None,''):
++                value=params['limit']
++                if type(value) not in (str,int) or not str(value).isdigit() or not 0<=int(value)<=100:raise ValueError('次数须为0至100，0表示按VIP上限')
++            if len(json.dumps(params))>4096:raise ValueError('参数过长')
++            result.append({'id':row['id'],'params':dict(params)})
++        if len({r['id'] for r in result})!=len(result):raise ValueError('方案任务不能重复')
++        # Liveness must run after the actions which generate points.
++        return sorted(result,key=lambda r:r['id']=='liveness.claim')
++    def load(self,allowed):
++        if not self.path.exists():return []
++        data=json.loads(self.path.read_text(encoding='utf-8'))
++        if data.get('version')!=1:raise ValueError('方案版本未知')
++        return self.validate(data['steps'],allowed)
++    def save(self,steps,allowed):
++        result=self.validate(steps,allowed);self.path.parent.mkdir(parents=True,exist_ok=True)
++        temporary=self.path.with_suffix('.tmp');temporary.write_text(json.dumps({'version':1,'steps':result},ensure_ascii=False),encoding='utf-8');temporary.replace(self.path)
++        return result
+diff --git a/app/src/main/python/mobile/server/zm4_mock.py b/app/src/main/python/mobile/server/zm4_mock.py
+--- a/app/src/main/python/mobile/server/zm4_mock.py
++++ b/app/src/main/python/mobile/server/zm4_mock.py
+@@ -66,7 +66,7 @@
+     def login_cookie(self, cookie_text, log, stop=None):
+         return self._fake_login(log)
+ 
+-    def login_password(self, username, password, cookie_text, log, stop=None):
++    def login_password(self, username, password, cookie_text, log, stop=None, captcha_prompt=None):
+         if not username or not password:
+             raise RuntimeError("请输入账号和密码（演示模式不会真的登录）")
+         self._fake_login(log, username)
+diff --git a/app/src/main/python/mobile/server/zm4_server.py b/app/src/main/python/mobile/server/zm4_server.py
+--- a/app/src/main/python/mobile/server/zm4_server.py
++++ b/app/src/main/python/mobile/server/zm4_server.py
+@@ -28,7 +28,7 @@
+ 
+ BASE = Path(__file__).resolve().parent
+ WEB_DIR = BASE.parent / "web"
+-VERSION = "0.4.26"
++VERSION = "0.4.26-collab2"
+ 
+ sys.path.insert(0, str(BASE))
+ sys.path.insert(0, str(BASE.parent / "bridge"))
+@@ -44,6 +44,7 @@
+ 
+ import zm4_session                            # noqa: E402
+ import zm4_tasks                              # noqa: E402
++from zm4_collaboration import Captcha, DailyPlan
+ from zm4_logbus import LogBus, sse_pack       # noqa: E402
+ 
+ 
+@@ -78,7 +79,7 @@
+             self._running = True
+             self._thread = threading.Thread(target=self._wrap, args=(name, fn),
+                                             name="zm4-job", daemon=True)
+-        self._thread.start()
++            self._thread.start()
+ 
+     def stop(self):
+         if self.busy:
+@@ -93,12 +94,17 @@
+         ok, summary, error = True, None, None
+         try:
+             summary = fn(self._stop)
++            if self._stop.is_set():
++                raise zm4_tasks.StopRequested('已停止')
+         except zm4_session.LoginCancelled:
+             ok, error = False, "已取消"
+             app.bus.log("已取消：%s" % name, "warn")
+         except zm4_tasks.StopRequested:
+             ok, error = False, "已停止"
+             app.bus.log("已停止：%s" % name, "warn")
++        except zm4_bridge.BridgeStopped:
++            ok,error=False,'已停止'
++            app.bus.log('已停止，旧业务线程已收尾；实际结果请核查日志','warn')
+         except Exception as exc:                     # noqa: BLE001
+             ok, error = False, str(exc)
+             app.bus.log("✗ %s：%s" % (name, exc), "error")
+@@ -112,8 +118,10 @@
+ 
+ 
+ class MobileApp:
+-    def __init__(self, demo=False, pin=None):
++    def __init__(self, demo=False, pin=None, data_dir=None):
+         self.bus = LogBus()
++        self.captcha=Captcha()
++        self.daily_plan=DailyPlan(data_dir or (Path.cwd()/"mobile_data"))
+         self.demo = bool(demo)
+         self.pin = pin
+         if demo:
+@@ -147,6 +155,7 @@
+             "busy": self.runner.busy,
+             "version": VERSION,
+             "demo": self.demo,
++            "captcha":self.captcha.public(),
+             "tkStubbed": bool(TK_STUBBED),
+             "fullReady": self.bridge.ready,
+             "fullButtons": len(self.bridge._buttons) if self.bridge.ready else 0,
+@@ -155,6 +164,8 @@
+ 
+     # ------------------------------------------------------------------ 动作
+     def login(self, data, stop):
++        self.session.logout()
++        self.bus.state(self.state())
+         mode = (data.get("mode") or "cookie").lower()
+         log = lambda text, level="info": self.bus.log(text, level)   # noqa: E731
+         if mode == "cookie":
+@@ -168,7 +179,7 @@
+             cookie = (data.get("cookie") or "").strip()
+             if not username or not password:
+                 raise RuntimeError("请输入账号和密码")
+-            self.session.login_password(username, password, cookie, log, stop)
++            self.session.login_password(username, password, cookie, log, stop, captcha_prompt=lambda v,load:self.captcha.prompt(v,load,stop))
+         self.bus.state(self.state())
+         return {"username": getattr(self.session.client, "username", "")}
+ 
+@@ -202,8 +213,21 @@
+         text = self.bridge.button_text(bid)
+         if not text:
+             raise RuntimeError("按钮不存在，请刷新全部功能列表")
+-        self.bridge.run(bid, self.session, stop)
+-        return {"button": text}
++        return self.bridge.run(bid, self.session, stop)
++
++    def run_plan(self,steps,stop):
++        if not steps:raise RuntimeError('请先保存方案')
++        if self.session.slot is None:raise RuntimeError('请先选择可用存档')
++        bound=(getattr(self.session.client,'uid',None),self.session.slot)
++        results=[]
++        for step in steps:
++            if stop.is_set():raise zm4_tasks.StopRequested('已停止')
++            if bound!=(getattr(self.session.client,'uid',None),self.session.slot):raise RuntimeError('账号或存档已变化，方案停止')
++            self.bus.log('方案：'+zm4_tasks.find(step['id']).name,'step')
++            result=self.run(step,stop)
++            results.append({'id':step['id'],'result':result})
++            if isinstance(result,dict) and result.get('failed'):raise RuntimeError('本项有失败结果，后续停止')
++        return {'steps':results,'status':'submitted','verified':False}
+ 
+     def run(self, data, stop):
+         key = data.get("id")
+@@ -295,6 +319,8 @@
+             if path.startswith("/api/"):
+                 if not self._authorized(query):
+                     return self._json({"ok": False, "error": "PIN 不正确"}, 401)
++                if path == "/api/daily":
++                    return self._json({'ok':True,'steps':self.app.daily_plan.load({t.key for t in zm4_tasks.TASKS})})
+                 if path == "/api/state":
+                     return self._json({"ok": True, "state": self.app.state()})
+                 if path == "/api/full/catalog":
+@@ -324,7 +350,7 @@
+             return self._json({"ok": False, "error": "PIN 不正确"}, 401)
+         try:
+             data = self._read_json()
+-        except RuntimeError as exc:
++        except (RuntimeError, ValueError) as exc:
+             return self._json({"ok": False, "error": str(exc)}, 400)
+ 
+         app = self.app
+@@ -340,6 +366,21 @@
+                     pass
+ 
+         try:
++            if path == "/api/captcha":
++                accepted=app.captcha.answer(data.get('id'),data.get('answer'))
++                return self._json({'ok':accepted,'error':None if accepted else '验证码已失效'},200 if accepted else 409)
++            if path in ('/api/daily/save','/api/daily/run'):
++                if app.runner.busy:return self._json({'ok':False,'error':'任务运行中'},409)
++                allowed={t.key for t in zm4_tasks.TASKS}
++                if path.endswith('/save'):
++                    return self._json({'ok':True,'steps':app.daily_plan.save(data.get('steps'),allowed)})
++                if not app.session.logged_in:raise RuntimeError('请先登录')
++                steps=app.daily_plan.load(allowed)
++                if not steps:raise ValueError('请先选择日常任务并保存方案')
++                drop_pool()
++                app.runner.start('我的日常',lambda stop:app.run_plan(steps,stop))
++                app.bus.state(app.state())
++                return self._json({'ok':True})
+             if path == "/api/login":
+                 if app.runner.busy:
+                     return self._json({"ok": False, "error": "正在运行其它任务"}, 409)
+@@ -355,6 +396,7 @@
+                 app.bus.state(app.state())
+                 return self._json({"ok": True, "state": app.state()})
+             if path == "/api/slot":
++                if app.runner.busy:return self._json({'ok':False,'error':'任务运行中不能切档'},409)
+                 drop_pool()
+                 return self._json({"ok": True, "state": app.state(),
+                                    **(app.select_slot(data.get("index")))})
+@@ -387,6 +429,8 @@
+                 app.bus.state(app.state())
+                 return self._json({"ok": True, "button": text})
+             if path == "/api/full/set":
++                if app.runner.busy:
++                    return self._json({'ok':False,'error':'任务运行中不能修改参数'},409)
+                 if app.demo:
+                     return self._json({"ok": False,
+                                        "error": "演示模式不支持全部功能"}, 400)
+@@ -423,7 +467,8 @@
+                 return self._json({"ok": True})
+             if path == "/api/stop":
+                 stopped = app.runner.stop()
+-                drop_pool()
++                if not stopped:
++                    drop_pool()
+                 return self._json({"ok": True, "stopped": stopped})
+             if path == "/api/logs/clear":
+                 app.bus.clear()
+@@ -432,7 +477,7 @@
+             return self._json({"ok": False, "error": "未知接口"}, 404)
+         except KeyError as exc:
+             return self._json({"ok": False, "error": str(exc)}, 404)
+-        except RuntimeError as exc:
++        except (RuntimeError, ValueError) as exc:
+             return self._json({"ok": False, "error": str(exc)}, 400)
+         except Exception as exc:                            # noqa: BLE001
+             return self._json({"ok": False, "error": str(exc)}, 500)
+diff --git a/app/src/main/python/mobile/server/zm4_session.py b/app/src/main/python/mobile/server/zm4_session.py
+--- a/app/src/main/python/mobile/server/zm4_session.py
++++ b/app/src/main/python/mobile/server/zm4_session.py
+@@ -106,11 +106,20 @@
+         client = ZM4Client.from_cookie_string(cookie_text, record_index=0)
+         return self._finish_login(client, log, stop)
+ 
+-    def login_password(self, username, password, cookie_text, log, stop=None):
++    def login_password(self, username, password, cookie_text, log, stop=None, captcha_prompt=None):
+         log("[登录] 正在用账号密码登录 4399…", "step")
+         try:
+-            client = ZM4Client.from_password(username, password, record_index=0)
++            from ptlogin_login import login_by_password
++            result=login_by_password(username,password,verbose=False,captcha_prompt=captcha_prompt)
++            if not result.get('ok'):
++                if result.get('status')=='cancelled':raise LoginCancelled('已取消验证码登录')
++                raise RuntimeError(result.get('error','登录未成功'))
++            client=ZM4Client(uid=str(result['uid']),username=username,cookies=result['cookies'],record_index=0)
++        except LoginCancelled:
++            raise
+         except Exception as error:
++            if captcha_prompt is not None:
++                raise
+             if "验证码" not in str(error) or not cookie_text:
+                 raise
+             fallback = ZM4Client.from_cookie_string(cookie_text, record_index=0)
+diff --git a/app/src/main/python/mobile/server/zm4_tasks.py b/app/src/main/python/mobile/server/zm4_tasks.py
+--- a/app/src/main/python/mobile/server/zm4_tasks.py
++++ b/app/src/main/python/mobile/server/zm4_tasks.py
+@@ -205,7 +205,7 @@
+ 
+ 
+ @task("daily.run", "日常", "一键日常（5 项）",
+-      "依次执行：邮件 → 爱心 → 学艺 → 神秘商店 → 活跃度；单项失败不影响后续。")
++      "依次执行：邮件 → 爱心 → 学艺 → 神秘商店 → 活跃度；单项异常时停止后续。")
+ def daily_run(ctx):
+     completed, failed = [], []
+     for index, key in enumerate(DAILY_SEQUENCE, 1):
+@@ -220,6 +220,7 @@
+         except Exception as error:
+             failed.append("%s：%s" % (step.name, error))
+             ctx.log("[%s] 失败：%s" % (step.name, error), "error")
++            raise
+         ctx.sleep(0.4)
+     if failed:
+         ctx.log("一键日常完成 %d 项，失败 %d 项" % (len(completed), len(failed)), "warn")
+diff --git a/app/src/main/python/mobile/web/app.css b/app/src/main/python/mobile/web/app.css
+--- a/app/src/main/python/mobile/web/app.css
++++ b/app/src/main/python/mobile/web/app.css
+@@ -15,6 +15,21 @@
+   color-scheme: dark;
+ }
+ 
++.daily-choice { display: flex; align-items: center; gap: 12px; padding: 11px 4px; }
++.daily-choice input { width: 20px; height: 20px; margin: 0; }
++.daily-step { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; margin-top: 14px; }
++.daily-step strong { flex: 1 1 100%; }
++.daily-step label, .daily-step small { flex: 1 1 100%; }
++.daily-step label input { margin-top: 6px; }
++.daily-step label input, #captcha-value { display: block; width: 100%; min-height: 44px; border: 1px solid var(--line); border-radius: 10px; background: #0c131a; color: var(--text); padding: 0 12px; font: inherit; }
++#captcha-panel[hidden] { display: none; }
++#captcha-panel { position: fixed; inset: 0; z-index: 9999; background: rgba(0,0,0,.72); display: flex; align-items: center; justify-content: center; padding: 18px; overflow: auto; }
++.captcha-card { width: min(100%, 400px); max-height: 90dvh; overflow: auto; margin: auto; }
++.captcha-card h2 { margin-top: 0; }
++#captcha-image { display: block; max-width: 100%; min-height: 40px; margin: 16px 0; background: white; border-radius: 6px; }
++#captcha-value { margin: 8px 0 16px; }
++.captcha-card .row-gap { flex-wrap: wrap; }
++
+ * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+ 
+ html, body {
+@@ -417,7 +432,7 @@
+   bottom: 0;
+   width: min(620px, 100%);
+   display: grid;
+-  grid-template-columns: repeat(4, 1fr);
++  grid-template-columns: repeat(5, 1fr);
+   gap: 6px;
+   padding: 8px 16px calc(8px + env(safe-area-inset-bottom, 0px));
+   background: linear-gradient(180deg, rgba(11, 15, 20, .72), rgba(11, 15, 20, .98));
+diff --git a/app/src/main/python/mobile/web/app.js b/app/src/main/python/mobile/web/app.js
+--- a/app/src/main/python/mobile/web/app.js
++++ b/app/src/main/python/mobile/web/app.js
+@@ -375,6 +375,7 @@
+   function applyState(next) {
+     state = next;
+     render();
++    collaborationState();
+   }
+ 
+   // ------------------------------------------------------------------ 全部功能
+@@ -723,7 +724,8 @@
+             renderRunning();
+           }
+           refreshFullData();
+-          if (event.ok) toast("完成：" + (typeof event.summary === "string" ? event.summary : "任务已结束"), "ok");
++          if (event.ok && event.summary && ["submitted","needs_review"].includes(event.summary.status)) toast(event.summary.status==="needs_review"?"结果待核查，请查看日志":"执行已结束，业务结果请查看日志", "warn");
++          else if (event.ok) toast(typeof event.summary === "string" ? event.summary : "任务已结束，请查看日志", "ok");
+           else if (event.error !== "已停止" && event.error !== "已取消") toast("失败：" + (event.error || "未知错误"), "error");
+           break;
+         case "trace":
+@@ -862,7 +864,7 @@
+     const initial = params.get("view") || (location.hash || "").replace("#", "") || remembered;
+     const query = params.get("q");
+     if (query) $("#full-search").value = query;
+-    if (["home", "tasks", "full", "log"].includes(initial)) switchView(initial);
++    if (["home", "tasks", "full", "log", "daily"].includes(initial)) switchView(initial);
+     // 页面回到前台时刷一次状态
+     document.addEventListener("visibilitychange", () => {
+       if (document.visibilityState === "visible") refresh();
+@@ -874,5 +876,43 @@
+     }, 6000);
+   }
+ 
++  let captchaId=null, dailyLoaded=false, dailySteps=[];
++  function collaborationState(){
++    const c=state && state.captcha;
++    const panel=$("#captcha-panel");panel.hidden=!c;
++    if(c && c.id!==captchaId){captchaId=c.id;$("#captcha-value").value="";$("#captcha-image").src="data:image/png;base64,"+c.image;}
++    if(!c)captchaId=null;
++    if(!dailyLoaded && state){dailyLoaded=true;api("/api/daily").then(r=>{dailySteps=r.steps;drawDaily();}).catch(e=>{dailyLoaded=false;toast(e.message,"error");});}
++    $("#daily-save").disabled=!!(state && state.busy);$("#daily-run").disabled=!state || state.busy || !state.loggedIn || !dailySteps.length;
++    $$("#daily-editor input, #daily-editor button").forEach(el=>{el.disabled=!!(state && state.busy) || el.dataset.boundary==="true";});
++  }
++  function drawDaily(){
++    const host=$("#daily-editor");host.replaceChildren();
++    const tasks=(state && state.tasks || []).filter(t=>t.id!=="daily.run");
++    for(const task of tasks){
++      const line=document.createElement("label"),check=document.createElement("input");check.type="checkbox";line.className="daily-choice";
++      check.checked=dailySteps.some(s=>s.id===task.id);check.onchange=()=>{if(check.checked)dailySteps.push({id:task.id,params:{}});else dailySteps=dailySteps.filter(s=>s.id!==task.id);drawDaily();};
++      line.append(check,document.createTextNode(task.name));host.append(line);
++    }
++    dailySteps.forEach((step,index)=>{
++      const task=tasks.find(t=>t.id===step.id);if(!task)return;
++      const line=document.createElement("div");line.className="card daily-step";
++      const title=document.createElement("strong");title.textContent=(index+1)+". "+task.name;line.append(title);
++      const up=document.createElement("button");up.className="ghost small";up.textContent="上移";up.disabled=index===0;up.dataset.boundary=String(index===0);up.setAttribute("aria-label","上移"+task.name);
++      up.onclick=()=>{[dailySteps[index-1],dailySteps[index]]=[dailySteps[index],dailySteps[index-1]];drawDaily();};line.append(up);
++      const down=document.createElement("button");down.className="ghost small";down.textContent="下移";down.disabled=index===dailySteps.length-1;down.dataset.boundary=String(down.disabled);down.setAttribute("aria-label","下移"+task.name);
++      down.onclick=()=>{[dailySteps[index],dailySteps[index+1]]=[dailySteps[index+1],dailySteps[index]];drawDaily();};line.append(down);
++      (task.params||[]).forEach(param=>{const input=document.createElement("input"),label=document.createElement("label");const key=param.key||param.name||param.id;if(!key)return;input.type=param.type==="number"?"number":"text";if(input.type==="number"){input.min="0";input.max="100";}label.textContent=param.label||key;input.value=step.params[key]??param.default??"";input.oninput=()=>{step.params[key]=input.value;};label.append(input);line.append(label);if(param.hint){const hint=document.createElement("small");hint.className="muted";hint.textContent=param.hint;line.append(hint);}});
++      host.append(line);
++    });
++    $("#daily-run").disabled=!state || state.busy || !state.loggedIn || !dailySteps.length;
++  }
++  async function answerCaptcha(answer){if(!captchaId)return;try{await api("/api/captcha",{id:captchaId,answer});await refresh();}catch(e){toast(e.message,"error");}}
++  $("#captcha-send").onclick=()=>{const value=$("#captcha-value").value.trim();if(value)answerCaptcha(value);};
++  $("#captcha-value").onkeydown=event=>{if(event.key==="Enter")$("#captcha-send").click();};
++  $("#captcha-refresh").onclick=()=>answerCaptcha("__REFRESH__");$("#captcha-cancel").onclick=()=>answerCaptcha("");
++  async function saveDaily(){const r=await api("/api/daily/save",{steps:dailySteps});dailySteps=r.steps;drawDaily();$("#daily-result").textContent="方案已保存";}
++  $("#daily-save").onclick=()=>saveDaily().catch(e=>toast(e.message,"error"));
++  $("#daily-run").onclick=async()=>{try{await saveDaily();await api("/api/daily/run",{});toast("方案已开始");await refresh();}catch(e){toast(e.message,"error");}};
+   boot();
+ })();
+diff --git a/app/src/main/python/mobile/web/index.html b/app/src/main/python/mobile/web/index.html
+--- a/app/src/main/python/mobile/web/index.html
++++ b/app/src/main/python/mobile/web/index.html
+@@ -131,6 +131,13 @@
+       </div>
+       <div class="log-box" id="log-box" aria-live="polite"></div>
+     </section>
++    <section class="view" data-view="daily">
++      <div class="view-head"><h2>我的日常</h2></div>
++      <p class="muted">选择常用的快捷任务，按顺序执行。活跃奖励自动放在最后。</p>
++      <div id="daily-editor"></div>
++      <div class="row-gap"><button class="ghost" id="daily-save">保存方案</button><button class="primary" id="daily-run">执行方案</button></div>
++      <p id="daily-result" class="muted" aria-live="polite"></p>
++    </section>
+   </main>
+ 
+   <div class="log-drawer" id="log-drawer">
+@@ -151,9 +158,20 @@
+   <nav class="tabbar">
+     <button class="tab is-active" data-target="home"><span class="tab-ico">☰</span>账号</button>
+     <button class="tab" data-target="tasks"><span class="tab-ico">✦</span>任务</button>
++    <button class="tab" data-target="daily"><span class="tab-ico">☆</span>日常</button>
+     <button class="tab" data-target="full"><span class="tab-ico">◈</span>全部</button>
+     <button class="tab" data-target="log"><span class="tab-ico">▤</span>日志</button>
+   </nav>
++</div>
++<div id="captcha-panel" hidden role="dialog" aria-modal="true" aria-labelledby="captcha-title">
++  <div class="card captcha-card">
++    <h2 id="captcha-title">图片验证码</h2>
++    <p class="muted">输入图片中的字符以继续登录。</p>
++    <img id="captcha-image" alt="登录验证码">
++    <label for="captcha-value">验证码</label>
++    <input id="captcha-value" autocomplete="off" autocapitalize="off" spellcheck="false" maxlength="16" placeholder="输入验证码">
++    <div class="row-gap"><button class="primary" id="captcha-send">提交</button><button class="ghost" id="captcha-refresh">换一张</button><button class="ghost" id="captcha-cancel">取消登录</button></div>
++  </div>
+ </div>
+ <div id="toast-host"></div>
+ <script src="app.js"></script>
+diff --git a/app/src/main/python/ptlogin_login.py b/app/src/main/python/ptlogin_login.py
+--- a/app/src/main/python/ptlogin_login.py
++++ b/app/src/main/python/ptlogin_login.py
+@@ -46,7 +46,7 @@
+     return out
+ 
+ 
+-def login_by_password(username: str, password: str, session_id: str = "", captcha: str = "", verbose=True, progress=None):
++def login_by_password(username: str, password: str, session_id: str = "", captcha: str = "", verbose=True, progress=None, captcha_prompt=None):
+     """账密登录。返回 dict:
+       成功: {"ok":True, "cookies":{USESSIONID,Uauth,Pauth,Xauth,Puser,...}, "raw":{...}}
+       需验证码: {"need_captcha": True}
+@@ -63,45 +63,63 @@
+                 print('[验证码预检查] ' + message, flush=True)
+             if progress:
+                 progress(message)
+-        verification = check_verify(username, session=s, progress=precheck_progress)
+-        if verbose:
+-            print('[账密登录] 验证码预检查：' + verification['message'])
+-        if verification.get('need') is None:
+-            return {'ok':False, 'status':'verify_error', 'error':verification['message'], 'verification':verification}
+-        if verification.get('need') and not captcha:
+-            return {'ok':False, 'status':'captcha_required', 'need_captcha':True,
+-                    'error':'需要图片验证码，请完成网页验证后使用Cookie登录', 'verification':verification}
+-        enc = encrypt_password(password)
+-
+-        data = {
+-            "loginFrom": "uframe", "postLoginHandler": "refreshParent", "layoutSelfAdapting": "true",
+-            "externalLogin": "", "displayMode": "popup", "layout": "vertical", "bizId": "1202010640",
+-            "appId": "dev4399", "gameId": "", "css": "", "redirectUrl": "",
+-            "sessionId": "", "mainDivId": "popup_login_div", "includeFcmInfo": "false",
+-            "level": "4", "regLevel": "4", "sec": "1", "password": enc,
+-            "iframeId": "popup_login_frame", "username": username, "autoLogin": "true",
+-            "sessionId": session_id, "captcha": captcha,
+-        }
+-        if captcha:
+-            data['sessionId'] = session_id or verification.get('session_id', '')
+-            data['inputCaptcha'] = captcha
+-        try:
+-            r = s.post(LOGIN_URL, data=data, allow_redirects=True, timeout=20)
+-            r.raise_for_status()
+-        except requests.RequestException as exc:
+-            return {'ok':False, 'status':'network_error', 'error':'登录请求失败（%s）'%type(exc).__name__, 'verification':verification}
+-        text = r.text or ""
+-        cks = _jar_cookies(s.cookies)
+-
+-        required = ('USESSIONID','Uauth','Pauth','Xauth','Puser')
+-        uid = str(cks.get('Pauth','')).split('|',1)[0]
+-        if all(cks.get(k) for k in required) and uid.isdigit():
+-            return {'ok':True, 'status':'success', 'uid':uid,
+-                    'cookies':{k:cks.get(k,'') for k in required}, 'raw':cks,
+-                    'verification':verification}
+-        status, message = classify_login_error(text)
+-        return {'ok':False, 'status':status, 'error':message,
+-                'need_captcha':status=='captcha_required', 'verification':verification}
++        server_challenged=False
++        while True:
++            verification = check_verify(username, session=s, progress=precheck_progress)
++            if verbose:
++                print('[账密登录] 验证码预检查：' + verification['message'])
++            if verification.get('need') is None:
++                return {'ok':False, 'status':'verify_error', 'error':verification['message'], 'verification':verification}
++            if server_challenged and verification.get('need') is False:
++                return {'ok':False,'status':'captcha_required','need_captcha':True,
++                        'error':'服务器要求验证码，但未取得有效图片，请重新登录','verification':verification}
++            if verification.get('need') and not captcha:
++                if captcha_prompt is None:
++                    return {'ok':False, 'status':'captcha_required', 'need_captcha':True,
++                            'error':'需要手动输入图片验证码', 'verification':verification}
++                try:
++                    answer = captcha_prompt(verification, lambda: download_captcha_image(verification['img_url'], session=s))
++                except requests.RequestException as exc:
++                    return {'ok':False, 'status':'network_error', 'error':'验证码图片获取失败（%s）'%type(exc).__name__}
++                if not answer:
++                    return {'ok':False, 'status':'cancelled', 'error':'已取消验证码登录'}
++                captcha = str(answer).strip()
++                session_id = verification['session_id']
++            enc = encrypt_password(password)
++
++            data = {
++                "loginFrom": "uframe", "postLoginHandler": "refreshParent", "layoutSelfAdapting": "true",
++                "externalLogin": "", "displayMode": "popup", "layout": "vertical", "bizId": "1202010640",
++                "appId": "dev4399", "gameId": "", "css": "", "redirectUrl": "",
++                "sessionId": "", "mainDivId": "popup_login_div", "includeFcmInfo": "false",
++                "level": "4", "regLevel": "4", "sec": "1", "password": enc,
++                "iframeId": "popup_login_frame", "username": username, "autoLogin": "true",
++                "sessionId": session_id, "captcha": captcha,
++            }
++            if captcha:
++                data['sessionId'] = session_id or verification.get('session_id', '')
++                data['inputCaptcha'] = captcha
++            try:
++                r = s.post(LOGIN_URL, data=data, allow_redirects=True, timeout=20)
++                r.raise_for_status()
++            except requests.RequestException as exc:
++                return {'ok':False, 'status':'network_error', 'error':'登录请求失败（%s）'%type(exc).__name__, 'verification':verification}
++            text = r.text or ""
++            cks = _jar_cookies(s.cookies)
++
++            required = ('USESSIONID','Uauth','Pauth','Xauth')
++            uid = str(cks.get('Pauth','')).split('|',1)[0]
++            if all(cks.get(k) for k in required) and uid.isdigit():
++                return {'ok':True, 'status':'success', 'uid':uid,
++                        'cookies':{k:cks.get(k,'') for k in (*required,'Puser')}, 'raw':cks,
++                        'verification':verification}
++            status, message = classify_login_error(text)
++            if status=='captcha_required' and captcha_prompt is not None:
++                captcha='';session_id='';server_challenged=True
++                precheck_progress('验证码错误或已失效，请输入新的验证码')
++                continue
++            return {'ok':False, 'status':status, 'error':message,
++                    'need_captcha':status=='captcha_required', 'verification':verification}
+     finally:
+         s.close()
+ 
+@@ -167,13 +185,19 @@
+         if owned:s.close()
+ 
+ 
+-def download_captcha_image(img_url: str) -> bytes:
+-    import requests
+-    """下载验证码图片字节, 供 GUI 显示。"""
+-    s = requests.Session()
+-    s.headers.update({"User-Agent": UA, "Referer": "https://ptlogin.4399.com/"})
+-    r = s.get(img_url, timeout=15)
+-    return r.content
++def download_captcha_image(img_url: str, session=None) -> bytes:
++    """图片与验证码提交复用同一Session；独立调用时关闭临时Session。"""
++    import requests,time
++    owned=session is None
++    s=session or requests.Session()
++    try:
++        r=s.get(img_url, params={'_':str(time.time_ns())},
++                headers={'User-Agent':UA,'Referer':'https://ptlogin.4399.com/'},timeout=(8,15))
++        r.raise_for_status()
++        if not r.content:raise requests.RequestException('验证码图片为空')
++        return r.content
++    finally:
++        if owned:s.close()
+ 
+ 
+ if __name__ == "__main__":
+diff --git a/app/src/main/python/zm4_android.py b/app/src/main/python/zm4_android.py
+--- a/app/src/main/python/zm4_android.py
++++ b/app/src/main/python/zm4_android.py
+@@ -60,7 +60,7 @@
+ 
+     from zm4_server import Handler, MobileApp, MobileHTTPServer  # noqa: E402
+ 
+-    app = MobileApp(demo=False)
++    app = MobileApp(demo=False, data_dir=data_dir)
+     Handler.app = app
+ 
+     httpd = MobileHTTPServer(("127.0.0.1", 0), Handler)
+diff --git a/app/src/main/python/zm4_toolbox.py b/app/src/main/python/zm4_toolbox.py
+--- a/app/src/main/python/zm4_toolbox.py
++++ b/app/src/main/python/zm4_toolbox.py
+@@ -2389,6 +2389,9 @@
+                 pass
+ 
+     def _take_pooled_session(self, client, selected_slot):
++        if getattr(self, "pool_refresh_supported", True) is False:
++            self._close_pooled_session()
++            return None
+         if not KEEP_SESSION:
+             return None
+         pool = getattr(self, "_session_pool", None)
+@@ -2404,6 +2407,12 @@
+         try:
+             scene = pool["flow"].request("scene.playerHandler.enterScene", None, timeout=12)
+         except Exception:
++            self._close_pooled_session()
++            return None
++        if (isinstance(scene, dict) and scene.get("code") == 500
++                and scene.get("error") == "存档已登陆,请先退出"):
++            self.pool_refresh_supported = False
++            self._log("[连接] 服务器不支持同连接刷新存档，本次运行改用新连接读取")
+             self._close_pooled_session()
+             return None
+         if (not isinstance(scene, dict) or scene.get("code") != 200 or scene.get("error")
+@@ -6600,32 +6609,41 @@
+             self.craft_attr_vars[attr] = (check_var, min_var)
+ 
+     def _refresh_craft_mats(self):
+-        """刷新材料显示"""
+-        if not self.flow:
+-            self._log("[打造] 请先登录")
+-            return
++        """通过当前存档的连接入口刷新材料，不依赖常驻 self.flow。"""
++        if not self._ensure_login():
++            return
++        flow = None
+         try:
+-            scene = self.flow.request("scene.playerHandler.enterScene", None, timeout=15)
+-            items = scene.get("curRecord", {}).get("itemsBag", {}).get("items", [])
++            flow, _, scene = self._connect_and_enter()
++            items = scene.get("curRecord", {}).get("itemsBag", {}).get("items") or []
++            if isinstance(items, dict):
++                items = items.values()
+             book_sel = self.var_craft_book.get()
+             book_id = str(self._craft_book_ids.get(book_sel, 119460002))
+             book_count = 0
+             qicai = 0
+             yuying = 0
+             for item in items:
++                if not isinstance(item, dict):
++                    continue
+                 iid = str(item.get("id", item.get("itemId", "")))
++                count = int(item.get("count", item.get("num", 0)) or 0)
+                 if iid == book_id:
+-                    book_count = item.get("count", 0)
++                    book_count += count
+                 if iid == "103000004":
+-                    qicai = item.get("count", 0)
++                    qicai += count
+                 if iid == "102000004":
+-                    yuying = item.get("count", 0)
++                    yuying += count
+             self.lbl_craft_mats.config(
+                 text="制作书(%s): %d本 | 七彩晶: %d/120 | 玉荧草: %d/60" % (book_id, book_count, qicai, yuying),
+                 foreground="black"
+             )
+         except Exception as e:
++            self._log("[打造] 材料读取失败: %s" % e)
+             self.lbl_craft_mats.config(text="刷新失败: %s" % e, foreground="red")
++        finally:
++            if flow is not None:
++                flow.disconnect()
+ 
+     def _do_craft(self):
+         """打造刷属性主逻辑"""
+diff --git a/build.gradle.kts b/build.gradle.kts
+--- a/build.gradle.kts
++++ b/build.gradle.kts
+@@ -1,5 +1,5 @@
+ plugins {
+-    id("com.android.application") version "8.5.2" apply false
++    id("com.android.application") version "8.9.2" apply false
+     id("org.jetbrains.kotlin.android") version "1.9.24" apply false
+-    id("com.chaquo.python") version "16.0.0" apply false
++    id("com.chaquo.python") version "17.2.0" apply false
+ }
+diff --git a/gradle/wrapper/gradle-wrapper.properties b/gradle/wrapper/gradle-wrapper.properties
+new file mode 100644
+--- /dev/null
++++ b/gradle/wrapper/gradle-wrapper.properties
+@@ -0,0 +1,7 @@
++distributionBase=GRADLE_USER_HOME
++distributionPath=wrapper/dists
++distributionUrl=https\://services.gradle.org/distributions/gradle-8.11.1-bin.zip
++networkTimeout=10000
++validateDistributionUrl=true
++zipStoreBase=GRADLE_USER_HOME
++zipStorePath=wrapper/dists
+diff --git a/gradlew b/gradlew
+new file mode 100755
+--- /dev/null
++++ b/gradlew
+@@ -0,0 +1,252 @@
++#!/bin/sh
++
++#
++# Copyright © 2015-2021 the original authors.
++#
++# Licensed under the Apache License, Version 2.0 (the "License");
++# you may not use this file except in compliance with the License.
++# You may obtain a copy of the License at
++#
++#      https://www.apache.org/licenses/LICENSE-2.0
++#
++# Unless required by applicable law or agreed to in writing, software
++# distributed under the License is distributed on an "AS IS" BASIS,
++# WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
++# See the License for the specific language governing permissions and
++# limitations under the License.
++#
++# SPDX-License-Identifier: Apache-2.0
++#
++
++##############################################################################
++#
++#   Gradle start up script for POSIX generated by Gradle.
++#
++#   Important for running:
++#
++#   (1) You need a POSIX-compliant shell to run this script. If your /bin/sh is
++#       noncompliant, but you have some other compliant shell such as ksh or
++#       bash, then to run this script, type that shell name before the whole
++#       command line, like:
++#
++#           ksh Gradle
++#
++#       Busybox and similar reduced shells will NOT work, because this script
++#       requires all of these POSIX shell features:
++#         * functions;
++#         * expansions «$var», «${var}», «${var:-default}», «${var+SET}»,
++#           «${var#prefix}», «${var%suffix}», and «$( cmd )»;
++#         * compound commands having a testable exit status, especially «case»;
++#         * various built-in commands including «command», «set», and «ulimit».
++#
++#   Important for patching:
++#
++#   (2) This script targets any POSIX shell, so it avoids extensions provided
++#       by Bash, Ksh, etc; in particular arrays are avoided.
++#
++#       The "traditional" practice of packing multiple parameters into a
++#       space-separated string is a well documented source of bugs and security
++#       problems, so this is (mostly) avoided, by progressively accumulating
++#       options in "$@", and eventually passing that to Java.
++#
++#       Where the inherited environment variables (DEFAULT_JVM_OPTS, JAVA_OPTS,
++#       and GRADLE_OPTS) rely on word-splitting, this is performed explicitly;
++#       see the in-line comments for details.
++#
++#       There are tweaks for specific operating systems such as AIX, CygWin,
++#       Darwin, MinGW, and NonStop.
++#
++#   (3) This script is generated from the Groovy template
++#       https://github.com/gradle/gradle/blob/HEAD/platforms/jvm/plugins-application/src/main/resources/org/gradle/api/internal/plugins/unixStartScript.txt
++#       within the Gradle project.
++#
++#       You can find Gradle at https://github.com/gradle/gradle/.
++#
++##############################################################################
++
++# Attempt to set APP_HOME
++
++# Resolve links: $0 may be a link
++app_path=$0
++
++# Need this for daisy-chained symlinks.
++while
++    APP_HOME=${app_path%"${app_path##*/}"}  # leaves a trailing /; empty if no leading path
++    [ -h "$app_path" ]
++do
++    ls=$( ls -ld "$app_path" )
++    link=${ls#*' -> '}
++    case $link in             #(
++      /*)   app_path=$link ;; #(
++      *)    app_path=$APP_HOME$link ;;
++    esac
++done
++
++# This is normally unused
++# shellcheck disable=SC2034
++APP_BASE_NAME=${0##*/}
++# Discard cd standard output in case $CDPATH is set (https://github.com/gradle/gradle/issues/25036)
++APP_HOME=$( cd -P "${APP_HOME:-./}" > /dev/null && printf '%s
++' "$PWD" ) || exit
++
++# Use the maximum available, or set MAX_FD != -1 to use that value.
++MAX_FD=maximum
++
++warn () {
++    echo "$*"
++} >&2
++
++die () {
++    echo
++    echo "$*"
++    echo
++    exit 1
++} >&2
++
++# OS specific support (must be 'true' or 'false').
++cygwin=false
++msys=false
++darwin=false
++nonstop=false
++case "$( uname )" in                #(
++  CYGWIN* )         cygwin=true  ;; #(
++  Darwin* )         darwin=true  ;; #(
++  MSYS* | MINGW* )  msys=true    ;; #(
++  NONSTOP* )        nonstop=true ;;
++esac
++
++CLASSPATH=$APP_HOME/gradle/wrapper/gradle-wrapper.jar
++
++
++# Determine the Java command to use to start the JVM.
++if [ -n "$JAVA_HOME" ] ; then
++    if [ -x "$JAVA_HOME/jre/sh/java" ] ; then
++        # IBM's JDK on AIX uses strange locations for the executables
++        JAVACMD=$JAVA_HOME/jre/sh/java
++    else
++        JAVACMD=$JAVA_HOME/bin/java
++    fi
++    if [ ! -x "$JAVACMD" ] ; then
++        die "ERROR: JAVA_HOME is set to an invalid directory: $JAVA_HOME
++
++Please set the JAVA_HOME variable in your environment to match the
++location of your Java installation."
++    fi
++else
++    JAVACMD=java
++    if ! command -v java >/dev/null 2>&1
++    then
++        die "ERROR: JAVA_HOME is not set and no 'java' command could be found in your PATH.
++
++Please set the JAVA_HOME variable in your environment to match the
++location of your Java installation."
++    fi
++fi
++
++# Increase the maximum file descriptors if we can.
++if ! "$cygwin" && ! "$darwin" && ! "$nonstop" ; then
++    case $MAX_FD in #(
++      max*)
++        # In POSIX sh, ulimit -H is undefined. That's why the result is checked to see if it worked.
++        # shellcheck disable=SC2039,SC3045
++        MAX_FD=$( ulimit -H -n ) ||
++            warn "Could not query maximum file descriptor limit"
++    esac
++    case $MAX_FD in  #(
++      '' | soft) :;; #(
++      *)
++        # In POSIX sh, ulimit -n is undefined. That's why the result is checked to see if it worked.
++        # shellcheck disable=SC2039,SC3045
++        ulimit -n "$MAX_FD" ||
++            warn "Could not set maximum file descriptor limit to $MAX_FD"
++    esac
++fi
++
++# Collect all arguments for the java command, stacking in reverse order:
++#   * args from the command line
++#   * the main class name
++#   * -classpath
++#   * -D...appname settings
++#   * --module-path (only if needed)
++#   * DEFAULT_JVM_OPTS, JAVA_OPTS, and GRADLE_OPTS environment variables.
++
++# For Cygwin or MSYS, switch paths to Windows format before running java
++if "$cygwin" || "$msys" ; then
++    APP_HOME=$( cygpath --path --mixed "$APP_HOME" )
++    CLASSPATH=$( cygpath --path --mixed "$CLASSPATH" )
++
++    JAVACMD=$( cygpath --unix "$JAVACMD" )
++
++    # Now convert the arguments - kludge to limit ourselves to /bin/sh
++    for arg do
++        if
++            case $arg in                                #(
++              -*)   false ;;                            # don't mess with options #(
++              /?*)  t=${arg#/} t=/${t%%/*}              # looks like a POSIX filepath
++                    [ -e "$t" ] ;;                      #(
++              *)    false ;;
++            esac
++        then
++            arg=$( cygpath --path --ignore --mixed "$arg" )
++        fi
++        # Roll the args list around exactly as many times as the number of
++        # args, so each arg winds up back in the position where it started, but
++        # possibly modified.
++        #
++        # NB: a `for` loop captures its iteration list before it begins, so
++        # changing the positional parameters here affects neither the number of
++        # iterations, nor the values presented in `arg`.
++        shift                   # remove old arg
++        set -- "$@" "$arg"      # push replacement arg
++    done
++fi
++
++
++# Add default JVM options here. You can also use JAVA_OPTS and GRADLE_OPTS to pass JVM options to this script.
++DEFAULT_JVM_OPTS='"-Xmx64m" "-Xms64m"'
++
++# Collect all arguments for the java command:
++#   * DEFAULT_JVM_OPTS, JAVA_OPTS, JAVA_OPTS, and optsEnvironmentVar are not allowed to contain shell fragments,
++#     and any embedded shellness will be escaped.
++#   * For example: A user cannot expect ${Hostname} to be expanded, as it is an environment variable and will be
++#     treated as '${Hostname}' itself on the command line.
++
++set -- \
++        "-Dorg.gradle.appname=$APP_BASE_NAME" \
++        -classpath "$CLASSPATH" \
++        org.gradle.wrapper.GradleWrapperMain \
++        "$@"
++
++# Stop when "xargs" is not available.
++if ! command -v xargs >/dev/null 2>&1
++then
++    die "xargs is not available"
++fi
++
++# Use "xargs" to parse quoted args.
++#
++# With -n1 it outputs one arg per line, with the quotes and backslashes removed.
++#
++# In Bash we could simply go:
++#
++#   readarray ARGS < <( xargs -n1 <<<"$var" ) &&
++#   set -- "${ARGS[@]}" "$@"
++#
++# but POSIX shell has neither arrays nor command substitution, so instead we
++# post-process each arg (as a line of input to sed) to backslash-escape any
++# character that might be a shell metacharacter, then use eval to reverse
++# that process (while maintaining the separation between arguments), and wrap
++# the whole thing up as a single "set" statement.
++#
++# This will of course break if any of these variables contains a newline or
++# an unmatched quote.
++#
++
++eval "set -- $(
++        printf '%s\n' "$DEFAULT_JVM_OPTS $JAVA_OPTS $GRADLE_OPTS" |
++        xargs -n1 |
++        sed ' s~[^-[:alnum:]+,./:=@_]~\\&~g; ' |
++        tr '\n' ' '
++    )" '"$@"'
++
++exec "$JAVACMD" "$@"
+diff --git a/gradlew.bat b/gradlew.bat
+new file mode 100644
+--- /dev/null
++++ b/gradlew.bat
+@@ -0,0 +1,94 @@
++@rem
++@rem Copyright 2015 the original author or authors.
++@rem
++@rem Licensed under the Apache License, Version 2.0 (the "License");
++@rem you may not use this file except in compliance with the License.
++@rem You may obtain a copy of the License at
++@rem
++@rem      https://www.apache.org/licenses/LICENSE-2.0
++@rem
++@rem Unless required by applicable law or agreed to in writing, software
++@rem distributed under the License is distributed on an "AS IS" BASIS,
++@rem WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
++@rem See the License for the specific language governing permissions and
++@rem limitations under the License.
++@rem
++@rem SPDX-License-Identifier: Apache-2.0
++@rem
++
++@if "%DEBUG%"=="" @echo off
++@rem ##########################################################################
++@rem
++@rem  Gradle startup script for Windows
++@rem
++@rem ##########################################################################
++
++@rem Set local scope for the variables with windows NT shell
++if "%OS%"=="Windows_NT" setlocal
++
++set DIRNAME=%~dp0
++if "%DIRNAME%"=="" set DIRNAME=.
++@rem This is normally unused
++set APP_BASE_NAME=%~n0
++set APP_HOME=%DIRNAME%
++
++@rem Resolve any "." and ".." in APP_HOME to make it shorter.
++for %%i in ("%APP_HOME%") do set APP_HOME=%%~fi
++
++@rem Add default JVM options here. You can also use JAVA_OPTS and GRADLE_OPTS to pass JVM options to this script.
++set DEFAULT_JVM_OPTS="-Xmx64m" "-Xms64m"
++
++@rem Find java.exe
++if defined JAVA_HOME goto findJavaFromJavaHome
++
++set JAVA_EXE=java.exe
++%JAVA_EXE% -version >NUL 2>&1
++if %ERRORLEVEL% equ 0 goto execute
++
++echo. 1>&2
++echo ERROR: JAVA_HOME is not set and no 'java' command could be found in your PATH. 1>&2
++echo. 1>&2
++echo Please set the JAVA_HOME variable in your environment to match the 1>&2
++echo location of your Java installation. 1>&2
++
++goto fail
++
++:findJavaFromJavaHome
++set JAVA_HOME=%JAVA_HOME:"=%
++set JAVA_EXE=%JAVA_HOME%/bin/java.exe
++
++if exist "%JAVA_EXE%" goto execute
++
++echo. 1>&2
++echo ERROR: JAVA_HOME is set to an invalid directory: %JAVA_HOME% 1>&2
++echo. 1>&2
++echo Please set the JAVA_HOME variable in your environment to match the 1>&2
++echo location of your Java installation. 1>&2
++
++goto fail
++
++:execute
++@rem Setup the command line
++
++set CLASSPATH=%APP_HOME%\gradle\wrapper\gradle-wrapper.jar
++
++
++@rem Execute Gradle
++"%JAVA_EXE%" %DEFAULT_JVM_OPTS% %JAVA_OPTS% %GRADLE_OPTS% "-Dorg.gradle.appname=%APP_BASE_NAME%" -classpath "%CLASSPATH%" org.gradle.wrapper.GradleWrapperMain %*
++
++:end
++@rem End local scope for the variables with windows NT shell
++if %ERRORLEVEL% equ 0 goto mainEnd
++
++:fail
++rem Set variable GRADLE_EXIT_CONSOLE if you need the _script_ return code instead of
++rem the _cmd.exe /c_ return code!
++set EXIT_CODE=%ERRORLEVEL%
++if %EXIT_CODE% equ 0 set EXIT_CODE=1
++if not ""=="%GRADLE_EXIT_CONSOLE%" exit %EXIT_CODE%
++exit /b %EXIT_CODE%
++
++:mainEnd
++if "%OS%"=="Windows_NT" endlocal
++
++:omega
