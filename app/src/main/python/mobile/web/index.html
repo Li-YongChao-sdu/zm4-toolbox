@@ -1,0 +1,179 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+<meta name="theme-color" content="#0b0f14" />
+<meta name="apple-mobile-web-app-capable" content="yes" />
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+<title>造梦西游4 工具箱</title>
+<link rel="manifest" href="manifest.webmanifest" />
+<link rel="icon" href="icon.svg" type="image/svg+xml" />
+<link rel="stylesheet" href="app.css" />
+</head>
+<body>
+<div class="app">
+  <div class="demo-banner hidden" id="demo-banner">
+    <b>演示模式</b>　不会连接游戏，只能看界面。要登录真实账号，请关闭本窗口，双击「启动手机版.cmd」。
+  </div>
+  <header class="topbar">
+    <div class="brand">
+      <div class="logo" aria-hidden="true">梦</div>
+      <div class="brand-text">
+        <h1>造梦西游4 工具箱</h1>
+        <p id="subtitle">正在连接…</p>
+      </div>
+    </div>
+    <button class="icon-btn" id="btn-refresh" aria-label="刷新状态">⟳</button>
+  </header>
+
+  <main id="main">
+    <!-- ================= 账号 ================= -->
+    <section class="view is-active" data-view="home">
+      <div class="card" id="login-card">
+        <div class="card-head">
+          <h2>登录 4399 账号</h2>
+          <span class="badge" id="demo-badge">正式</span>
+        </div>
+        <div class="segmented" id="login-mode" role="tablist">
+          <button data-mode="cookie" class="is-active" role="tab">Cookie 登录</button>
+          <button data-mode="password" role="tab">账号密码</button>
+        </div>
+        <div class="field" id="field-cookie">
+          <label for="input-cookie">完整 Cookie</label>
+          <textarea id="input-cookie" rows="4" spellcheck="false"
+            placeholder="USESSIONID=...; Uauth=...; Pauth=...; Xauth=...; Puser=..."></textarea>
+          <p class="hint">电脑浏览器登录 4399 后，从开发者工具复制 Cookie 请求头粘贴到这里。</p>
+        </div>
+        <div class="field hidden" id="field-password">
+          <label for="input-user">4399 账号</label>
+          <input id="input-user" autocomplete="username" placeholder="账号或手机号" />
+          <label for="input-pass">密码</label>
+          <input id="input-pass" type="password" autocomplete="current-password" placeholder="密码" />
+          <label for="input-cookie-2">备用 Cookie（可选）</label>
+          <textarea id="input-cookie-2" rows="2" spellcheck="false"
+            placeholder="账号密码触发验证码时，改用同一账号的 Cookie"></textarea>
+        </div>
+        <button class="primary block" id="btn-login">登录并读取存档</button>
+        <p class="footnote">登录失败时请重新登录 4399 官网刷新 Cookie。账号信息只保存在本机，不会上传。</p>
+      </div>
+
+      <div class="card hidden" id="account-card">
+        <div class="card-head">
+          <h2 id="account-name">—</h2>
+          <span class="badge ok" id="account-mode">已登录</span>
+        </div>
+        <div class="kv">
+          <div><span class="k">UID</span><span class="v" id="account-uid">—</span></div>
+          <div><span class="k">存档</span><span class="v" id="account-slot">—</span></div>
+        </div>
+        <div class="save-tools">
+          <p class="hint">存档读不到、角色不对？可以直接读取指定槽位。</p>
+          <div class="row-gap">
+            <input id="slot-input" class="mini-input" type="number" min="0" max="7" inputmode="numeric" placeholder="槽位 0-7" />
+            <button class="ghost small" id="btn-slot-probe">读取该槽</button>
+            <button class="ghost small" id="btn-saves-refresh">重新扫描</button>
+          </div>
+        </div>
+        <button class="ghost block" id="btn-logout">退出登录</button>
+      </div>
+
+      <div class="card hidden" id="save-card">
+        <div class="card-head"><h2>选择存档</h2><span class="muted" id="save-hint">点击切换</span></div>
+        <div class="chips" id="save-list"></div>
+      </div>
+
+      <div class="card hidden" id="player-card">
+        <div class="card-head"><h2>角色概览</h2><span class="muted" id="player-refresh">运行任务后自动更新</span></div>
+        <div class="stats" id="player-stats"></div>
+      </div>
+
+      <div class="card tip-card">
+        <h3>使用提示</h3>
+        <ul class="tips">
+          <li>先登录并选好存档，再去「任务」页执行。</li>
+          <li>每个任务都会重新连接一次游戏服，耗时取决于网络。</li>
+          <li>运行中可以在底部横幅点击「停止」，已发出的请求不会回滚。</li>
+        </ul>
+      </div>
+    </section>
+
+    <!-- ================= 任务 ================= -->
+    <section class="view" data-view="tasks">
+      <div class="view-head">
+        <h2>任务</h2>
+        <span class="muted" id="task-count"></span>
+      </div>
+      <div id="task-list"></div>
+    </section>
+
+    <!-- ================= 全部功能 ================= -->
+    <section class="view" data-view="full">
+      <div class="view-head">
+        <h2>全部功能</h2>
+        <span class="muted" id="full-count">—</span>
+      </div>
+      <div class="searchbar">
+        <input id="full-search" type="search" placeholder="搜索页签或按钮，例如：邮件、活跃度、扫荡" />
+      </div>
+      <p class="full-note" id="full-note">直接调用桌面版的全部页签与按钮，参数可在分组里修改。</p>
+      <div id="full-list"></div>
+    </section>
+
+    <!-- ================= 日志 ================= -->
+    <section class="view" data-view="log">
+      <div class="view-head">
+        <h2>运行日志</h2>
+        <div class="row-gap">
+          <label class="switch"><input type="checkbox" id="auto-scroll" checked /><span>自动滚动</span></label>
+          <button class="ghost small" id="btn-clear-log">清空</button>
+        </div>
+      </div>
+      <div class="log-box" id="log-box" aria-live="polite"></div>
+    </section>
+    <section class="view" data-view="daily">
+      <div class="view-head"><h2>我的日常</h2></div>
+      <p class="muted">选择常用的快捷任务，按顺序执行。活跃奖励自动放在最后。</p>
+      <div id="daily-editor"></div>
+      <div class="row-gap"><button class="ghost" id="daily-save">保存方案</button><button class="primary" id="daily-run">执行方案</button></div>
+      <p id="daily-result" class="muted" aria-live="polite"></p>
+    </section>
+  </main>
+
+  <div class="log-drawer" id="log-drawer">
+    <div class="log-drawer-head" id="log-drawer-toggle">
+      <span class="spinner hidden" id="drawer-spinner" aria-hidden="true"></span>
+      <div class="log-drawer-meta">
+        <span id="drawer-title">运行日志</span>
+        <span id="drawer-last">等待操作</span>
+      </div>
+      <button class="danger small hidden" id="btn-stop">停止</button>
+      <button class="chev" id="drawer-chev" aria-label="展开日志">▲</button>
+    </div>
+    <div class="log-drawer-body">
+      <div class="log-box" id="mini-log"></div>
+    </div>
+  </div>
+
+  <nav class="tabbar">
+    <button class="tab is-active" data-target="home"><span class="tab-ico">☰</span>账号</button>
+    <button class="tab" data-target="tasks"><span class="tab-ico">✦</span>任务</button>
+    <button class="tab" data-target="daily"><span class="tab-ico">☆</span>日常</button>
+    <button class="tab" data-target="full"><span class="tab-ico">◈</span>全部</button>
+    <button class="tab" data-target="log"><span class="tab-ico">▤</span>日志</button>
+  </nav>
+</div>
+<div id="captcha-panel" hidden role="dialog" aria-modal="true" aria-labelledby="captcha-title">
+  <div class="card captcha-card">
+    <h2 id="captcha-title">图片验证码</h2>
+    <p class="muted">输入图片中的字符以继续登录。</p>
+    <img id="captcha-image" alt="登录验证码">
+    <label for="captcha-value">验证码</label>
+    <input id="captcha-value" autocomplete="off" autocapitalize="off" spellcheck="false" maxlength="16" placeholder="输入验证码">
+    <div class="row-gap"><button class="primary" id="captcha-send">提交</button><button class="ghost" id="captcha-refresh">换一张</button><button class="ghost" id="captcha-cancel">取消登录</button></div>
+  </div>
+</div>
+<div id="toast-host"></div>
+<script src="app.js"></script>
+</body>
+</html>

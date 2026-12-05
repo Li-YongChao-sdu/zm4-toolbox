@@ -1,0 +1,16 @@
+.gradle/
+**/build/
+local.properties
+key.properties
+*.jks
+*.keystore
+*.apk
+**/__pycache__/
+*.pyc
+**/logs/
+**/runtime/
+**/accounts/
+**/mobile_data/
+*.log
+*.jsonl
+*.sqlite3

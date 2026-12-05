@@ -1,0 +1,15 @@
+{
+  "name": "造梦西游4 工具箱",
+  "short_name": "ZM4 工具箱",
+  "description": "造梦西游4 手机版活动与日常工具箱",
+  "lang": "zh-CN",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#0b0f14",
+  "theme_color": "#0b0f14",
+  "icons": [
+    { "src": "icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any maskable" }
+  ]
+}
