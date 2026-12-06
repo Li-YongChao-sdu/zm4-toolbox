@@ -35,6 +35,7 @@ class RewardOrder(unittest.TestCase):
         for scheduled in (False,True):
             calls=[]
             window=daily.MyDailyWindow.__new__(daily.MyDailyWindow)
+            window.refresh_catalog=lambda:None
             window.entries={key:SimpleNamespace(queue_item=key) for key in [FISH,'A',LIVE,'B',CLAIM]}
             window.app=SimpleNamespace(_start_quick_queue=lambda items,source:calls.append(items) or True)
             window.execute([LIVE,FISH,'A','B',CLAIM],quit_after=scheduled)

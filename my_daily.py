@@ -237,6 +237,26 @@ def node_task_count(node):
     return len(node["entries"]) + sum(node_task_count(child) for child in node["children"])
 
 
+def activity_page_expired(app, title):
+    base = str(title).removesuffix("（已过期）")
+    check = getattr(app, "_limited_config_expired", None)
+    return bool((callable(check) and check(base)) or str(title).endswith("（已过期）"))
+
+
+def button_activity_expired(app, widget):
+    """Use page deadlines even when the expired page is hidden or explicitly shown."""
+    while widget is not None:
+        parent = getattr(widget, "master", None)
+        if isinstance(parent, ttk.Notebook):
+            try:
+                if activity_page_expired(app, parent.tab(str(widget), "text")):
+                    return True
+            except tk.TclError:
+                pass
+        widget = parent
+    return False
+
+
 def discover_tree(app, quick_tasks):
     """遍历工具箱所有标签，返回大标签套小标签的树；顺序与界面一致。"""
     excluded_pages = {str(app.notebook.nametowidget(tab)) for tab in app.notebook.tabs()
@@ -252,7 +272,8 @@ def discover_tree(app, quick_tasks):
     tasks = [spec for spec in quick_tasks
              if getattr(app, spec[3], None) is not None
              and not getattr(getattr(app, spec[3]), "daily_hidden", False)
-             and not under_excluded(getattr(app, spec[3]))]
+             and not under_excluded(getattr(app, spec[3]))
+             and not button_activity_expired(app, getattr(app, spec[3]))]
     quick_by_widget = {}
     for spec in tasks:
         quick_by_widget[str(getattr(app, spec[3]))] = spec
@@ -265,6 +286,8 @@ def discover_tree(app, quick_tasks):
         except tk.TclError:
             pass
         title = notebook.tab(tab, "text")
+        if activity_page_expired(app, title):
+            return None
         if title in EXCLUDED_TABS:
             return None
         page = notebook.nametowidget(tab)
@@ -357,6 +380,20 @@ class MyDailyWindow:
         self.btn_start = None
         self.btn_stop = None
         self._run_buttons = []
+        if self.path.exists():
+            self._check_changed()  # Persist removal of unavailable entries loaded from old favorites.
+
+    def refresh_catalog(self):
+        """Reconcile local pages on open/refresh/execute; never downloads configuration."""
+        self.nodes = discover_tree(self.app, self.tasks)
+        self.entries = {entry.key: entry for node in walk_nodes(self.nodes) for entry in node["entries"]}
+        previous = list(self.favorites)
+        self.favorites = [key for key in previous if key in self.entries]
+        self.check_vars = {key: self.check_vars[key] if key in self.check_vars
+                           else tk.BooleanVar(master=self.app.root, value=False) for key in self.entries}
+        self._place_claim_after_dungeons(self.favorites)
+        if previous != self.favorites:
+            self._check_changed()
 
     # ---------- 收藏顺序 ----------
     # 固定优先级：福星（福禄寿190）最前，其次三日福利，再次联盟Buff；同组保持原相对顺序。
@@ -455,6 +492,7 @@ class MyDailyWindow:
     def render(self):
         if not self._alive():
             return
+        self.refresh_catalog()
         for child in self.body.winfo_children():
             child.destroy()
         self._run_buttons = []
@@ -645,6 +683,7 @@ class MyDailyWindow:
     def manage(self):
         if not self._alive():
             return
+        self.refresh_catalog()
         dialog = tk.Toplevel(self.window)
         dialog.title("管理" + self.TITLE)
         dialog.geometry("720x600")
@@ -751,6 +790,7 @@ class MyDailyWindow:
         self.execute(self.selected())
 
     def execute(self, keys, quit_after=False):
+        self.refresh_catalog()
         keys = [key for key in keys if key in self.entries]
         self._place_claim_after_dungeons(keys)
         if not keys:

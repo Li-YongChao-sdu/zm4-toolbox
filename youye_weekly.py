@@ -1,5 +1,6 @@
 ﻿"""幽夜泽：服务器推送驱动的组队、通关和免费领奖。"""
 import queue
+import ssl
 import threading
 import time
 from collections import Counter
@@ -10,6 +11,20 @@ EVENTS = ('onPlayerJoinAwaitRoom', 'onPlayerLeaveAwaitRoom', 'onPlayerChangeStat
           'onKickOutAwaitRoom', 'onTeamHorseDungeonFinish', 'onTeamHorseBossBegin',
           'onTeamHorseBossHP', 'onTeamHorseBossSuccess', 'onTeamHorseBossFail', 'onTeamHorseFail')
 REWARD_ITEM = '197000042'
+
+
+def connection_lost(error):
+    """TLS/套接字已断开：重发请求或退出房间都会得到同类错误。"""
+    text = str(error)
+    return isinstance(error, (ConnectionError, ssl.SSLError, OSError)) or any(
+        word in text for word in ('EOF occurred', '连接已断开', 'Connection reset', 'SSL'))
+
+
+def connection_text(error):
+    """把底层 SSL EOF 等提示转成可读原因。"""
+    if connection_lost(error):
+        return '连接被服务器断开（可能账号在别处登录、网络波动或服务器结束会话）'
+    return str(error)
 
 
 def item_counts(scene):
@@ -261,13 +276,18 @@ def build_panel(app, parent):
         display({'phase': '正在登录槽%s' % save_index, 'room': '待匹配', 'people': '待匹配', 'progress': '待开始', 'boss': '尚未出现'})
         def worker():
             flow = verify = runner = None
+            points = initial = None
             try:
                 flow, _, before = app._connect_and_enter(save_index)
                 points = {key: before['user'].get(key) for key in ('gem', 'usedGem')}
                 initial = item_counts(before)
                 runner = YouyeRun(flow, before, stop, display, app._log)
                 reward = runner.run()
-                runner.request('room.awaitHandler.exitAwaitRoom', {'roomId': runner.room_id})
+                # 领奖后房间可能已由服务器结束；退出房间失败不能算任务失败。
+                try:
+                    runner.request('room.awaitHandler.exitAwaitRoom', {'roomId': runner.room_id})
+                except Exception as error:
+                    app._log('[幽夜泽] 退出房间未完成：%s（不影响奖励核对）' % connection_text(error))
                 runner.room_id = None
                 flow.disconnect()
                 flow = None
@@ -289,15 +309,43 @@ def build_panel(app, parent):
                 display({'phase': '完成：奖励已入包，点券未变'})
                 app._log('[幽夜泽] 完整流程核验完成，奖励已入包，点券未变')
             except Exception as error:
-                text = str(error)
+                text = connection_text(error)
                 app._log('[幽夜泽] 已停止：' + text)
                 display({'phase': '已停止：' + text})
+                if connection_lost(error) and initial is not None:
+                    # 连接断开后无法再退出房间，服务器会自行清理；重连一次核对是否已拿到奖励。
+                    if flow:
+                        try:
+                            flow.disconnect()
+                        except Exception:
+                            pass
+                        flow = None
+                    if runner:
+                        runner.room_id = None
+                    try:
+                        verify, _, after = app._connect_and_enter(save_index)
+                        final = item_counts(after)
+                        gained = final.get(REWARD_ITEM, 0) - initial.get(REWARD_ITEM, 0)
+                        changed = any(points[key] != after['user'].get(key) for key in points)
+                        if changed:
+                            result = '断线后重连核对：点券或累计消费发生变化，请人工核实'
+                        elif gained > 0:
+                            result = '断线后重连核对：兽魂宝箱已增加%d个，点券未变，奖励已到账' % gained
+                        else:
+                            result = '断线后重连核对：本次未获得兽魂宝箱，点券未变；可稍后重新执行'
+                        app._log('[幽夜泽] ' + result)
+                        display({'phase': result})
+                    except Exception as check_error:
+                        app._log('[幽夜泽] 断线后重连核对失败：%s' % check_error)
+                        display({'phase': '已停止：连接断开，重连核对失败'})
             finally:
                 if runner and flow and runner.room_id:
-                    try:
-                        runner.request('room.awaitHandler.exitAwaitRoom', {'roomId': runner.room_id})
-                    except Exception as error:
-                        app._log('[幽夜泽] 退出房间未确认：%s' % error)
+                    # 连接已断开时不再尝试退出，服务器会自行清理房间。
+                    if getattr(getattr(flow, 'game', None), '_running', False):
+                        try:
+                            runner.request('room.awaitHandler.exitAwaitRoom', {'roomId': runner.room_id})
+                        except Exception as error:
+                            app._log('[幽夜泽] 退出房间未完成：%s' % connection_text(error))
                 for connection in (flow, verify):
                     if connection:
                         try:

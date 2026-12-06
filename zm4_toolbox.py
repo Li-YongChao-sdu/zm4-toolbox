@@ -404,6 +404,62 @@ def _config_records(data):
     return records if isinstance(records, list) else []
 
 
+_SURVIVAL_REWARD_ROWS = None
+_SURVIVAL_PROP_NAMES = None
+
+
+def _survival_reward_rows():
+    """生存积分奖励档位：积分数、奖励id及每档可选道具。"""
+    global _SURVIVAL_REWARD_ROWS
+    if _SURVIVAL_REWARD_ROWS is None:
+        rows = []
+        try:
+            path = os.path.join(CONFIG_DIR, "156___QuestionReward.xml.json")
+            with open(path, encoding="utf-8") as file:
+                for record in _config_records(json.load(file)):
+                    prop_ids = [value for value in str(record.get("propId") or "").split(";") if value]
+                    counts = [value for value in str(record.get("num") or "").split(";") if value]
+                    if not prop_ids or len(prop_ids) != len(counts):
+                        continue
+                    rows.append({
+                        "id": int(record.get("id") or 0),
+                        "integral": int(record.get("questionIntegral") or 0),
+                        "items": [(prop_id, int(count)) for prop_id, count in zip(prop_ids, counts)],
+                    })
+        except (OSError, ValueError):
+            rows = []
+        _SURVIVAL_REWARD_ROWS = sorted(rows, key=lambda row: row["integral"])
+    return _SURVIVAL_REWARD_ROWS
+
+
+def _survival_prop_names():
+    """道具ID到中文名，用于领奖弹窗展示。"""
+    global _SURVIVAL_PROP_NAMES
+    if _SURVIVAL_PROP_NAMES is None:
+        names = {}
+        try:
+            path = os.path.join(CONFIG_DIR, "150___Prop.xml.json")
+            with open(path, encoding="utf-8") as file:
+                for record in _config_records(json.load(file)):
+                    names[str(record.get("id"))] = str(record.get("name") or record.get("id"))
+        except (OSError, ValueError):
+            pass
+        _SURVIVAL_PROP_NAMES = names
+    return _SURVIVAL_PROP_NAMES
+
+
+def _bag_item_counts(scene):
+    """统计背包内各道具数量，用于领奖后核对。"""
+    counts = {}
+    bag = (scene.get("curRecord") or {}).get("itemsBag") or {}
+    for item in bag.get("items") or []:
+        item_id = str(item.get("id") or "")
+        if not item_id:
+            continue
+        counts[item_id] = counts.get(item_id, 0) + int(item.get("count") or 0)
+    return counts
+
+
 def _load_theme_challenge_config():
     """从本地游戏配置读取轮换锚点、四组关卡和关卡名称。"""
     rotation_start = datetime(2022, 5, 6).date()
@@ -563,6 +619,7 @@ class ToolBoxApp(HalloweenPage, JiuZhuanPage, FeedDogPage, FeatherBagPage,
         self._survival_data = None
         self._survival_loading = False
         self._survival_finished_today = False
+        self._survival_reward_busy = False
         self._dice_stop_event = threading.Event()
         self._forest_stop_event = threading.Event()
 
@@ -1159,6 +1216,12 @@ class ToolBoxApp(HalloweenPage, JiuZhuanPage, FeedDogPage, FeatherBagPage,
             key, label, run, button = item.key, item.label, item.run, item.button
             prepare = getattr(button, "daily_prepare", None)
         self._quick_begin_item(label)
+        from my_daily import button_activity_expired
+        if button_activity_expired(self, button):
+            self._log(self._quick_tag() + (" 跳过 %s：活动已过期" % label))
+            self._quick_end_item(label, "跳过：活动已过期")
+            self.root.after(0, self._quick_next)
+            return
         if button is not None and button.instate(["disabled"]):
             done_check = getattr(button, "daily_is_done", None)
             if callable(done_check) and done_check():
@@ -1548,6 +1611,11 @@ class ToolBoxApp(HalloweenPage, JiuZhuanPage, FeedDogPage, FeatherBagPage,
         self.btn_auto_answer_score = ttk.Button(btn_frame, text="积分最大化答题(死亡后继续)",
                                                 command=self._auto_answer_score, state="disabled")
         self.btn_auto_answer_score.pack(side="left", padx=3)
+        self.btn_survival_reward = ttk.Button(btn_frame, text="领取积分奖励",
+                                              command=self._open_survival_reward, state="disabled")
+        # 领奖需要逐档选择道具，只保留页面手动入口，不进入我的日常。
+        self.btn_survival_reward.daily_hidden = True
+        self.btn_survival_reward.pack(side="left", padx=(12, 3))
         for _answer_btn in (self.btn_auto_answer, self.btn_auto_answer_score):
             _answer_btn.daily_prepare = self._prepare_survival_answer
             _answer_btn.daily_is_done = self._survival_answers_done
@@ -1734,6 +1802,12 @@ class ToolBoxApp(HalloweenPage, JiuZhuanPage, FeedDogPage, FeatherBagPage,
         def refresh_activity_pages():
             self._limited_page_deadlines.update(page_deadlines())
             update_pages()
+            daily = getattr(self, "my_daily_window", None)
+            if daily is not None:
+                if daily._alive():
+                    daily.render()
+                else:
+                    daily.refresh_catalog()
         self._refresh_activity_pages = refresh_activity_pages
         ttk.Checkbutton(navigation, text="显示已过期活动", variable=show_expired,
                         command=update_pages).pack(side="left", padx=8)
@@ -2360,6 +2434,7 @@ class ToolBoxApp(HalloweenPage, JiuZhuanPage, FeedDogPage, FeatherBagPage,
         if self.btn_quick_stop.instate(["disabled"]):
             self.btn_quick_run.config(state="normal")
         self.btn_load_survival.config(state="normal")
+        self.btn_survival_reward.config(state="normal")
         self.btn_daily_run.config(state="normal")
         self.btn_daily_partial.config(state="normal")
         self.btn_dice_check.config(state="normal")
@@ -2535,6 +2610,191 @@ class ToolBoxApp(HalloweenPage, JiuZhuanPage, FeedDogPage, FeatherBagPage,
         if self.btn_load_survival.instate(["disabled"]):
             self._log("[生存大冒险] 加载按钮未就绪，已重新启用")
             self.btn_load_survival.config(state="normal")
+
+    def _open_survival_reward(self):
+        """手动领取生存积分奖励：先读取本周积分和已领状态，再逐档选择道具。"""
+        if not self._ensure_login():
+            return
+        if getattr(self, "_survival_reward_busy", False):
+            self._log("[生存大冒险] 正在处理领奖，请稍候")
+            return
+        self._survival_reward_busy = True
+        self.btn_survival_reward.config(state="disabled")
+        threading.Thread(target=self._survival_reward_worker, daemon=True).start()
+
+    def _survival_reward_worker(self):
+        flow = None
+        try:
+            flow, _, _ = self._connect_and_enter()
+            info = flow.request("scene.holidayHandler.getSurvivalInfo", {})
+            qinfo = info.get("survivalInfo") or {}
+            total = sum(int(point or 0) for point in (qinfo.get("pointList") or []))
+            claimed = {str(key) for key in (qinfo.get("rewardList") or {})}
+            rows = [row for row in _survival_reward_rows()
+                    if row["id"] and row["integral"] > 0 and total >= row["integral"]
+                    and str(row["id"]) not in claimed]
+            self._log("[生存大冒险] 本周总积分 %d，可领取档位：%s" % (
+                total, "、".join("%d分" % row["integral"] for row in rows) or "无"))
+            if not rows:
+                self.root.after(0, lambda t=total: messagebox.showinfo(
+                    "生存大冒险", "当前没有可领取的积分奖励。\n本周总积分：%d" % t, parent=self.root))
+                return
+            self.root.after(0, lambda r=rows, t=total: self._show_survival_reward_dialog(r, t))
+        except Exception as error:
+            text = str(error)
+            self._log("[生存大冒险] 读取积分奖励失败：%s" % text)
+            self.root.after(0, lambda t=text: messagebox.showerror(
+                "生存大冒险", "读取积分奖励失败：\n" + t, parent=self.root))
+        finally:
+            if flow:
+                try:
+                    flow.disconnect()
+                except Exception:
+                    pass
+            self.root.after(0, self._survival_reward_idle)
+
+    def _survival_reward_idle(self):
+        self._survival_reward_busy = False
+        if self.btn_survival_reward.winfo_exists():
+            self.btn_survival_reward.config(state="normal")
+
+    def _show_survival_reward_dialog(self, rows, total):
+        names = _survival_prop_names()
+        dialog = tk.Toplevel(self.root)
+        dialog.title("生存大冒险 - 积分奖励")
+        dialog.transient(self.root)
+        dialog.resizable(False, False)
+        body = ttk.Frame(dialog, padding=12)
+        body.pack(fill="both", expand=True)
+        ttk.Label(body, text="本周总积分：%d" % total).pack(anchor="w")
+        ttk.Label(body, text="请选择每档要领取的道具（领取后不可撤销）：").pack(anchor="w", pady=(4, 8))
+        selections = []
+        for row in rows:
+            line = ttk.Frame(body)
+            line.pack(fill="x", pady=3)
+            checked = tk.BooleanVar(value=True)
+            ttk.Checkbutton(line, text="%d分档" % row["integral"],
+                            variable=checked).pack(side="left")
+            options = ["%s × %d" % (names.get(str(prop_id), str(prop_id)), count)
+                       for prop_id, count in row["items"]]
+            choice = tk.StringVar(value=options[0])
+            ttk.Combobox(line, textvariable=choice, values=options,
+                         state="readonly", width=38).pack(side="left", padx=8)
+            selections.append((row, checked, choice, options))
+
+        def confirm():
+            chosen = []
+            lines = []
+            for row, checked, choice, options in selections:
+                if not checked.get():
+                    continue
+                try:
+                    index = options.index(choice.get())
+                except ValueError:
+                    index = 0
+                chosen.append((row, index))
+                lines.append("%d分档：%s" % (row["integral"], options[index]))
+            if not chosen:
+                messagebox.showinfo("生存大冒险", "请至少勾选一个档位。", parent=dialog)
+                return
+            if not messagebox.askyesno("生存大冒险", "确认领取以下奖励？\n\n" + "\n".join(lines),
+                                       parent=dialog):
+                return
+            dialog.destroy()
+            self._survival_reward_claim(chosen)
+
+        buttons = ttk.Frame(body)
+        buttons.pack(fill="x", pady=(10, 0))
+        ttk.Button(buttons, text="取消", command=dialog.destroy).pack(side="right", padx=6)
+        ttk.Button(buttons, text="领取选中", command=confirm).pack(side="right")
+        dialog.update_idletasks()
+        x = self.root.winfo_rootx() + max(0, (self.root.winfo_width() - dialog.winfo_width()) // 2)
+        y = self.root.winfo_rooty() + max(0, (self.root.winfo_height() - dialog.winfo_height()) // 2)
+        dialog.geometry("+%d+%d" % (x, y))
+        dialog.grab_set()
+
+    def _survival_reward_claim(self, chosen):
+        if not self._ensure_login():
+            return
+        if getattr(self, "_survival_reward_busy", False):
+            self._log("[生存大冒险] 正在处理领奖，请稍候")
+            return
+        self._survival_reward_busy = True
+        self.btn_survival_reward.config(state="disabled")
+        threading.Thread(target=self._survival_reward_claim_worker, args=(chosen,),
+                         daemon=True).start()
+
+    def _survival_reward_claim_worker(self, chosen):
+        flow = verify = None
+        claimed = []
+        try:
+            flow, _, scene = self._connect_and_enter()
+            points_before = {key: scene["user"].get(key) for key in ("gem", "usedGem")}
+            before = _bag_item_counts(scene)
+            info = flow.request("scene.holidayHandler.getSurvivalInfo", {})
+            qinfo = info.get("survivalInfo") or {}
+            total = sum(int(point or 0) for point in (qinfo.get("pointList") or []))
+            claimed_ids = {str(key) for key in (qinfo.get("rewardList") or {})}
+            for row, index in chosen:
+                tier = row["integral"]
+                if total < tier:
+                    self._log("[生存大冒险] %d分档未达到，跳过" % tier)
+                    continue
+                if str(row["id"]) in claimed_ids:
+                    self._log("[生存大冒险] %d分档已领取，跳过" % tier)
+                    continue
+                prop_id, count = row["items"][index]
+                try:
+                    result = flow.request("scene.holidayHandler.getSurvivalReward",
+                                          {"id": row["id"], "curIndex": index})
+                except Exception as error:
+                    self._log("[生存大冒险] %d分档领取失败：%s" % (tier, error))
+                    continue
+                if result.get("code") != 200:
+                    self._log("[生存大冒险] %d分档领取失败：%s" % (
+                        tier, result.get("msg") or result.get("error") or result.get("code")))
+                    continue
+                got_id = str(result.get("propId") or prop_id)
+                got_num = int(result.get("num") or count)
+                claimed.append((got_id, got_num))
+                claimed_ids.add(str(row["id"]))
+                self._log("[生存大冒险] 已领取 %d分档：%s × %d" % (
+                    tier, _survival_prop_names().get(got_id, got_id), got_num))
+            if not claimed:
+                self._log("[生存大冒险] 本次没有领取任何奖励")
+                return
+            try:
+                flow.disconnect()
+            except Exception:
+                pass
+            flow = None
+            self._log("[生存大冒险] 领奖完成，重连核对背包")
+            verify, _, scene = self._connect_and_enter()
+            after = _bag_item_counts(scene)
+            points_after = {key: scene["user"].get(key) for key in ("gem", "usedGem")}
+            lines = []
+            for item_id, expected in claimed:
+                gained = after.get(item_id, 0) - before.get(item_id, 0)
+                name = _survival_prop_names().get(item_id, item_id)
+                if gained >= expected:
+                    lines.append("%s +%d" % (name, gained))
+                elif gained > 0:
+                    lines.append("%s +%d（预期%d）" % (name, gained, expected))
+                else:
+                    lines.append("%s 未到账（预期%d）" % (name, expected))
+            changed = any(points_before[key] != points_after[key] for key in points_before)
+            self._log("[生存大冒险] 重连核对：%s；%s" % (
+                "、".join(lines), "点券或累计消费有变化，请人工核实" if changed else "点券未变"))
+        except Exception as error:
+            self._log("[生存大冒险] 领取积分奖励失败：%s" % error)
+        finally:
+            for connection in (flow, verify):
+                if connection:
+                    try:
+                        connection.disconnect()
+                    except Exception:
+                        pass
+            self.root.after(0, self._survival_reward_idle)
 
     def _do_survival_quick(self):
         """一键运行/我的日常：按当前选择的策略自动答完今日剩余题目。"""
@@ -11189,8 +11449,10 @@ class ToolBoxApp(HalloweenPage, JiuZhuanPage, FeedDogPage, FeatherBagPage,
         build_panel(self, page("幽夜泽"))
         from league_boss import build_panel as build_league_panel
         build_league_panel(self, page("联盟BOSS梼杌"))
-        from sailing_weekly import build_panel as build_sailing_panel
-        build_sailing_panel(self, page("航海寻宝"))
+        from activity_config import is_open
+        if is_open(1191):
+            from sailing_weekly import build_panel as build_sailing_panel
+            build_sailing_panel(self, page("航海寻宝"))
         self._build_shenyu_panel(page("神域悬赏"))
 
     def _build_moyuan_tab(self):
