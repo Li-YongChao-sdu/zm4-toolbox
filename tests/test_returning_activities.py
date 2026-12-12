@@ -53,12 +53,14 @@ class ReturningActivityTests(unittest.TestCase):
             old = copy.deepcopy(self.data)
             old['version'] = 'cg1_20261123_1'
             (root / 'super_gift_cache.json').write_text(json.dumps({'activityTables': old}), encoding='utf-8')
-            self.assertEqual(cfg.load()['version'], 'cg1_20261130_1')
+            self.assertEqual(cfg.load()['version'], self.data['version'])
 
     def test_new_valid_cache_wins_and_unknown_links_rejected(self):
         with tempfile.TemporaryDirectory() as tmp, patch.object(cfg, 'BASE', Path(tmp)):
             root = Path(tmp)
-            (root / 'activity_runtime_config.json').write_text(json.dumps(self.data), encoding='utf-8')
+            bundled = copy.deepcopy(self.data)
+            bundled['version'] = 'cg1_20261130_1'
+            (root / 'activity_runtime_config.json').write_text(json.dumps(bundled), encoding='utf-8')
             updated = copy.deepcopy(self.data)
             updated['version'] = 'cg1_20261207_1'
             (root / 'super_gift_cache.json').write_text(json.dumps({'activityTables': updated}), encoding='utf-8')

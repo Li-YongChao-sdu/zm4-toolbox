@@ -8,8 +8,6 @@ MID = 2035
 ACTIVITY = 44
 DAILY_MAX = 2
 CONFIG_VERSION = 'cg1_20261026_1'
-BEGIN = datetime(2016, 10, 19, 16, 43, 11)
-END = datetime(2026, 11, 15, 23, 59, 59)
 _LOCK = threading.Lock()
 
 
@@ -37,9 +35,9 @@ def points(scene):
 
 
 def clear_once(flow, scene, emit):
-    now = datetime.now(timezone(timedelta(hours=8))).replace(tzinfo=None)
-    if not BEGIN <= now <= END:
-        raise RuntimeError('万圣节不在本期开放时间内')
+    from activity_config import require_open
+    row = require_open(ACTIVITY)
+    if int(row.get('dungeonId',0)) != MID: raise RuntimeError('万圣节关卡配置变化，请更新程序')
     if used(scene) >= DAILY_MAX:
         raise RuntimeError('万圣节免费次数已用完，不花点券')
     if int((scene['curRecord'].get('p1') or {}).get('level', 0)) < 20:
@@ -140,7 +138,9 @@ class HalloweenPage:
         tab = self._limited_page('万圣节', padding=12)
         ttk.Label(tab, text='万圣节：每日2次免费挑战；完成通关、拾取结算后核对奖励入账。',
                   wraplength=850).pack(anchor='w', pady=8)
-        ttk.Label(tab, text='配置 cg1_20261026_1；活动44 / 副本2035；开放至2026年11月15日。\n'
+        from activity_config import add_period_label
+        add_period_label(self, tab, '万圣节')
+        ttk.Label(tab, text='活动44 / 副本2035。\n'
                   '仅执行剩余免费次数，不购买200点券额外次数。',
                   wraplength=850, foreground='gray').pack(anchor='w', pady=8)
         self.lbl_halloween = ttk.Label(tab, text='登录后刷新剩余次数')

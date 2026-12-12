@@ -17,7 +17,6 @@ REWARD_NAMES = {
     60: ("2级宝石袋 ×1", "3级百变宝石袋 ×1"),
     80: ("万仙果 ×1", "单身随心礼包 ×1"),
 }
-DEADLINE = datetime(2026, 11, 15, 23, 59, 59)
 MAX_FEED_ONCE = 200
 
 
@@ -55,9 +54,11 @@ class FeedDogPage:
         self._feed_dog_tree.pack(fill="both", expand=True, pady=8)
 
         ttk.Label(tab, text="说明：喂 1 个狗粮本次实测 +3 好感度；第二列需在游戏内解锁后才能领取。"
-                            "活动截止 2026-11-15 23:59:59。",
+                            "活动期限随本地配置更新。",
                   foreground="gray", wraplength=850).pack(anchor="w", pady=6)
 
+        from activity_config import add_period_label
+        add_period_label(self, tab, "喂狗粮")
         self._feed_dog_busy = False
         self._feed_dog_last = None
         self._feed_dog_render_empty()
@@ -70,14 +71,14 @@ class FeedDogPage:
                 tier, first, "未刷新", second, "未刷新"))
 
     def _feed_dog_expired(self):
-        now = datetime.now(timezone(timedelta(hours=8))).replace(tzinfo=None)
-        return now > DEADLINE
+        from activity_config import page_is_open
+        return not page_is_open("喂狗粮")
 
     def _feed_dog_action(self, action):
         if not self._ensure_login() or identity_busy(self):
             return
         if self._feed_dog_expired():
-            messagebox.showinfo("活动已结束", "喂狗粮活动已超过 2026-11-15 23:59:59")
+            messagebox.showinfo("活动已结束", "喂狗粮不在当前配置开放期内，请刷新配置")
             return
         if action == "feed" and self._feed_dog_last:
             if self._feed_dog_last["all_claimed"]:

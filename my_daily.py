@@ -364,7 +364,7 @@ class MyDailyWindow:
         self.app = app
         self.tasks = tuple(tasks)
         self.path = Path(path)
-        self.nodes = discover_tree(app, self.tasks)
+        self.nodes = self.catalog_nodes()
         self.entries = {entry.key: entry for node in walk_nodes(self.nodes)
                         for entry in node["entries"]}
         self.favorites, checked = load_favorites(self.path, self.entries)
@@ -383,9 +383,12 @@ class MyDailyWindow:
         if self.path.exists():
             self._check_changed()  # Persist removal of unavailable entries loaded from old favorites.
 
+    def catalog_nodes(self):
+        return discover_tree(self.app, self.tasks)
+
     def refresh_catalog(self):
         """Reconcile local pages on open/refresh/execute; never downloads configuration."""
-        self.nodes = discover_tree(self.app, self.tasks)
+        self.nodes = self.catalog_nodes()
         self.entries = {entry.key: entry for node in walk_nodes(self.nodes) for entry in node["entries"]}
         previous = list(self.favorites)
         self.favorites = [key for key in previous if key in self.entries]
@@ -458,21 +461,27 @@ class MyDailyWindow:
         self.btn_start.pack(side="left", padx=4)
         self.btn_stop = ttk.Button(bar, text="停止后续项目", command=self.app._quick_stop, state="disabled")
         self.btn_stop.pack(side="left", padx=4)
-        schedule_bar = ttk.Frame(window)
-        schedule_bar.pack(fill="x", padx=10, pady=(6, 0))
-        self.var_schedule_enabled = tk.BooleanVar(master=window, value=self.schedule["enabled"])
-        ttk.Checkbutton(schedule_bar, text="每天定时执行",
-                        variable=self.var_schedule_enabled,
-                        command=self._save_schedule).pack(side="left")
-        ttk.Label(schedule_bar, text="时间：").pack(side="left", padx=(10, 0))
-        self.var_schedule_time = tk.StringVar(master=window, value=self.schedule["time"])
-        ttk.Entry(schedule_bar, textvariable=self.var_schedule_time, width=7).pack(side="left")
-        ttk.Button(schedule_bar, text="保存定时", command=self._save_schedule).pack(side="left", padx=6)
-        ttk.Button(schedule_bar, text="创建Windows计划任务",
-                   command=self._create_windows_task).pack(side="left", padx=6)
-        self.lbl_schedule_info = ttk.Label(window, text="", foreground="#666", wraplength=820)
-        self.lbl_schedule_info.pack(anchor="w", padx=12, pady=(2, 0))
-        self._refresh_schedule_label()
+        extra = getattr(self, "build_extra_controls", None)
+        if callable(extra): extra(bar)
+        if getattr(self, "SUPPORT_SCHEDULE", True):
+            schedule_bar = ttk.Frame(window)
+            schedule_bar.pack(fill="x", padx=10, pady=(6, 0))
+            self.var_schedule_enabled = tk.BooleanVar(master=window, value=self.schedule["enabled"])
+            ttk.Checkbutton(schedule_bar, text="每天定时执行",
+                            variable=self.var_schedule_enabled,
+                            command=self._save_schedule).pack(side="left")
+            ttk.Label(schedule_bar, text="时间：").pack(side="left", padx=(10, 0))
+            self.var_schedule_time = tk.StringVar(master=window, value=self.schedule["time"])
+            ttk.Entry(schedule_bar, textvariable=self.var_schedule_time, width=7).pack(side="left")
+            ttk.Button(schedule_bar, text="保存定时", command=self._save_schedule).pack(side="left", padx=6)
+            ttk.Button(schedule_bar, text="创建Windows计划任务",
+                       command=self._create_windows_task).pack(side="left", padx=6)
+            self.lbl_schedule_info = ttk.Label(window, text="", foreground="#666", wraplength=820)
+            self.lbl_schedule_info.pack(anchor="w", padx=12, pady=(2, 0))
+            self._refresh_schedule_label()
+        else:
+            ttk.Label(window, text="周末收藏及重置后动作独立保存；从管理收藏任务添加重置项，再点打开设置选择后续批量。",
+                      foreground="#666", wraplength=820).pack(anchor="w", padx=12, pady=6)
         ttk.Label(window, text="仅执行收藏且勾选的项目；点击“打开设置”可跳到对应页面调整参数。",
                   wraplength=820).pack(anchor="w", padx=12, pady=8)
         area = ttk.Frame(window)
@@ -525,7 +534,7 @@ class MyDailyWindow:
             settings_button = ttk.Button(header, text="打开设置",
                                          command=lambda k=key: self.open_settings(k))
             settings_button.pack(side="right", padx=3)
-            if not self._page_chain(key):
+            if not self._page_chain(key) and not getattr(self, "_has_custom_settings", lambda k: False)(key):
                 settings_button.config(state="disabled")
             run_button = ttk.Button(header, text="单独执行",
                                     command=lambda k=key: self.execute([k]))
@@ -715,6 +724,10 @@ class MyDailyWindow:
         body.bind("<Configure>", lambda event: canvas.configure(scrollregion=canvas.bbox("all")))
         canvas.bind("<Configure>", lambda event: canvas.itemconfigure(item, width=event.width))
         check_vars = {}
+        def changed(key):
+            validate = getattr(self, "validate_selection", None)
+            if callable(validate) and not validate([k for k,v in check_vars.items() if v.get()]):
+                check_vars[key].set(False)
 
         def draw_group(parent, node, depth):
             frame = ttk.LabelFrame(parent, text="%s（%d项）" % (node["title"], node_task_count(node)),
@@ -730,7 +743,7 @@ class MyDailyWindow:
                         check_vars[entry.key] = variable
                         holder = ttk.Frame(grid)
                         holder.pack(fill="x", padx=8, pady=4)
-                        ttk.Checkbutton(holder, text=entry.label, variable=variable).pack(anchor="w")
+                        ttk.Checkbutton(holder, text=entry.label, variable=variable, command=lambda k=entry.key:changed(k)).pack(anchor="w")
                         if entry.description:
                             ttk.Label(holder, text=entry.description, foreground="#666",
                                       wraplength=620, justify="left").pack(anchor="w", padx=22)
@@ -738,7 +751,7 @@ class MyDailyWindow:
                     for index, entry in enumerate(node["entries"]):
                         variable = tk.BooleanVar(master=dialog, value=entry.key in self.favorites)
                         check_vars[entry.key] = variable
-                        ttk.Checkbutton(grid, text=entry.label, variable=variable).grid(
+                        ttk.Checkbutton(grid, text=entry.label, variable=variable, command=lambda k=entry.key:changed(k)).grid(
                             row=index // 2, column=index % 2, sticky="w", padx=8, pady=4)
             elif not node["children"]:
                 ttk.Label(frame, text="（暂无可收藏任务）", foreground="#999").pack(anchor="w", padx=6)
@@ -762,6 +775,8 @@ class MyDailyWindow:
         def save():
             chosen = [entry.key for node in walk_nodes(self.nodes) for entry in node["entries"]
                       if check_vars[entry.key].get()]
+            validate = getattr(self, "validate_selection", None)
+            if callable(validate) and not validate(chosen): return
             favorites = [key for key in self.favorites if key in chosen]
             favorites += [key for key in chosen if key not in favorites]
             self._place_claim_after_dungeons(favorites)

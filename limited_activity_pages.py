@@ -200,9 +200,23 @@ class LimitedActivityPages:
             button.pack(anchor="w", pady=5); self._pingyi_buttons.append(button)
         self._pingyi_status = tk.StringVar(value="登录后刷新免费次数")
         ttk.Label(tab, textvariable=self._pingyi_status, wraplength=800).pack(anchor="w", pady=8)
-        ttk.Label(tab, text="本期截止2026年11月1日。预留至少5个道具空格。\n"
-                  "2026-10-22七音槽3地狱难度已实测：结算、重登入包、免费次数及点券核验通过。",
-                  wraplength=800).pack(anchor="w", pady=8)
+        from activity_config import pingyi_config
+        try:
+            cfg = pingyi_config()
+            hint = "配置%s，本期截止%s。预留至少5个道具空格。\n地狱流程已有实测记录；每次仍核验免费次数、奖励入包与点券，详情见更新记录。" % (cfg['version'],cfg['deadline'])
+        except (RuntimeError, ValueError, OSError) as error:
+            hint = "屏翳配置不可用：%s；请手动更新配置。" % error
+        self._pingyi_deadline_label = ttk.Label(tab, text=hint, wraplength=800)
+        self._pingyi_deadline_label.pack(anchor="w", pady=8)
+
+    def _refresh_pingyi_config(self):
+        from activity_config import pingyi_config
+        try:
+            cfg = pingyi_config()
+            text = "配置%s，本期截止%s。预留至少5个道具空格。\n地狱流程已有实测记录；每次仍核验免费次数、奖励入包与点券，详情见更新记录。" % (cfg['version'],cfg['deadline'])
+        except (RuntimeError, ValueError, OSError) as error:
+            text = "屏翳配置不可用：%s；请手动更新配置。" % error
+        self._pingyi_deadline_label.config(text=text)
 
     def _pingyi_action(self, run):
         if not self._ensure_login() or getattr(self, "_limited_activity_busy", False):
@@ -218,9 +232,10 @@ class LimitedActivityPages:
         slot = self.current_save['index']
         self._limited_activity_busy = True
         for button in self._activity_buttons(): button.config(state="disabled")
-        threading.Thread(target=self._pingyi_worker, args=(run, mid, slot), daemon=True).start()
+        threading.Thread(target=self._pingyi_worker, args=(run, mid, slot, self.client), daemon=True).start()
 
-    def _pingyi_worker(self, run, mid, slot):
+    def _pingyi_worker(self, run, mid, slot, expected_client=None):
+        client = self.client if expected_client is None else expected_client
         flow = None
         text = ""
         def used(scene):
@@ -233,7 +248,13 @@ class LimitedActivityPages:
             from mainfarm_routes import clear_stage
             if mid not in (2064, 2065, 2066, 2121):
                 raise RuntimeError("未知屏翳难度")
-            flow, _, scene = self._connect_and_enter(slot)
+            from toolbox_identity import require_identity, IdentityBoundFlow
+            from activity_config import pingyi_config, require_open
+            require_identity(self, client, slot)
+            if run:
+                cfg = pingyi_config()
+                require_open(cfg['activities'][mid])
+            flow, _, scene = self._connect_and_enter(slot, expected_client=client)
             initial = used(scene)
             if run:
                 if initial >= 1:
@@ -243,11 +264,14 @@ class LimitedActivityPages:
                     raise RuntimeError("道具背包不足5个空格，请先清理")
                 baseline = scene
                 points = {key: scene['user'].get(key) for key in ('gem', 'usedGem')}
+                if any(value is None for value in points.values()):
+                    raise RuntimeError("点券信息不完整，停止挑战")
+                require_open(cfg['activities'][mid])
                 self._log("[挑战屏翳] 槽%s，关卡%s，免费挑战 costGem=0" % (slot, mid))
-                result = clear_stage(flow, scene, mid, pick_equips=True)
+                result = clear_stage(IdentityBoundFlow(flow, lambda: require_identity(self, client, slot)), scene, mid, pick_equips=True)
                 self._log("[挑战屏翳] 结算成功，拾取：%s" % result['counts'])
                 flow.disconnect(); flow = None
-                flow, _, scene = self._connect_and_enter(slot)
+                flow, _, scene = self._connect_and_enter(slot, expected_client=client)
                 if points != {key: scene['user'].get(key) for key in points}:
                     raise RuntimeError("点券或累计消费发生变化，停止执行")
                 for iid, expected in result['counts'].items():

@@ -226,7 +226,7 @@ def build_tab(app):
     ttk.Label(page, text='活动%s，截止%s。仅使用背包已有鱼钩；不购买、不兑换鱼钩。' %
               (config['activeId'], row['underTime']), wraplength=800).pack(anchor='w', pady=6)
     ttk.Label(page, text='一键完成六项任务并领取鱼钩：使用免费挑战次数和采集体力；万灵馆缺券可用灵魂补券。'
-              '采集沿用原任务，空闲时开始1轮金钱木；最长等待约3分钟。条件不足会说明原因。',
+              '已有采集不自动取消；空闲时开始1轮金钱木后免费停止，不等待倒计时。条件不足会说明原因。',
               wraplength=800).pack(anchor='w', pady=6)
     ttk.Label(page, text='此按钮以完成鱼钩任务为目的：主题、悬赏及冰封层不拾取场内掉落；万灵馆正常领奖。',
               wraplength=800).pack(anchor='w', pady=4)

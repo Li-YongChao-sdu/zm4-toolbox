@@ -281,7 +281,7 @@ def refresh(force=False):
             if newest is None:
                 blocks = {_clean_name(block): content for block, content in _swf_blocks(data)
                           if _clean_name(block) in ('Activity.xml', 'Reward.xml', 'Argot.xml',
-                                                    'PetCollect.xml', 'Fish.xml', 'ActivityTask.xml', 'Shop.xml')}
+                                                    'PetCollect.xml', 'Fish.xml', 'ActivityTask.xml', 'Shop.xml', 'Dungeon.xml', 'ZhuXie.xml')}
                 activity = blocks.get('Activity.xml')
                 if activity is None:
                     raise RuntimeError('官方配置缺少Activity.xml，无法核实免费礼包')
@@ -301,7 +301,7 @@ def refresh(force=False):
                 result['activityTables'] = validate_activity_tables({
                     'version': version, 'sha256': result['sha256'],
                     'tables': {key: _records(blocks[key]) for key in
-                               ('Activity.xml', 'PetCollect.xml', 'Fish.xml', 'ActivityTask.xml', 'Shop.xml')}})
+                               ('Activity.xml', 'PetCollect.xml', 'Fish.xml', 'ActivityTask.xml', 'Shop.xml', 'Dungeon.xml', 'ZhuXie.xml')}})
                 newest = result
             else:
                 # 灵魂礼包可能回溯旧包；免费活动始终以最新包为准。

@@ -899,6 +899,8 @@ class ToolBoxApp(HalloweenPage, JiuZhuanPage, FeedDogPage, FeatherBagPage,
                   font=("微软雅黑", 11, "bold")).pack(anchor="w", pady=(0, 10))
         ttk.Button(page, text="打开「我的日常」窗口",
                    command=self._open_my_daily_window).pack(anchor="w")
+        ttk.Button(page, text="打开「我的日常（周末）」窗口",
+                   command=self._open_weekend_daily_window).pack(anchor="w", pady=6)
         ttk.Label(page, text="窗口关闭不会退出工具箱；再次点击本页按钮即可重新打开。",
                   foreground="#666").pack(anchor="w", pady=(10, 0))
         self.quick_window = tk.Toplevel(self.root)
@@ -987,6 +989,15 @@ class ToolBoxApp(HalloweenPage, JiuZhuanPage, FeedDogPage, FeatherBagPage,
 
     def _schedule_file(self):
         return schedule_path(self.MY_DAILY_FAVORITES)
+
+    def _open_weekend_daily_window(self):
+        from weekend_daily import WeekendDailyWindow
+        window = getattr(self, "weekend_daily_window", None)
+        if window is None:
+            path = os.path.join(BASE_DIR, "my_daily_weekend_favorites.json")
+            window = WeekendDailyWindow(self, self.QUICK_TASKS, path)
+            self.weekend_daily_window = window
+        window.open()
 
     def _open_my_daily_window(self):
         window = getattr(self, "my_daily_window", None)
@@ -1744,37 +1755,10 @@ class ToolBoxApp(HalloweenPage, JiuZhuanPage, FeedDogPage, FeatherBagPage,
         build_thanksgiving_tab(self)
         from fuguolai_activity import build_tab as build_fuguolai_tab
         build_fuguolai_tab(self)
-        pages = list(self.limited_event_notebook.tabs())
-        # 已下线活动仍构建控件（保持按钮属性存在），但页面固定隐藏、不进入活动下拉框
         self._build_million_soul_tab()
-        for page in self.limited_event_notebook.tabs():
-            if page not in pages:
-                self.limited_event_notebook.hide(page)
-        config_path = os.path.join(os.path.dirname(os.path.abspath(__file__)),
-                                   "output_cg1_20260921_1_2", "002___Activity.xml.json")
-        from activity_config import rows as activity_rows, collect_config, page_deadlines
-        activities = {int(row['id']): row for row in activity_rows('Activity.xml')}
-        self._limited_page_deadlines = {"万圣节": datetime(2026, 11, 15, 23, 59, 59),
-                                        "九转炼丹": datetime(2026, 11, 11, 23, 59, 59),
-                                        "喂狗粮": datetime(2026, 11, 15, 23, 59, 59)}
-        self._limited_page_deadlines["挑战屏翳"] = datetime(2026, 11, 1, 23, 59, 59)
-        collect_rows = {str(row['id']): row for row in activity_rows('PetCollect.xml')}
-        pet_collect = collect_rows['1']
-        for title, ids in {"感恩节免费领取": (26690,), "缉妖令": (1259, 1260), "抓捕金甲战猿": (885, 886), "宠物加速养成": (int(pet_collect['activeId']),),
-                           "骑装加速养成": (int(collect_rows['2']['activeId']),),
-                           "重阳签到": (904,), "挑战年兽": (262, 263, 869),
-                           "挑战刑天": (101, 106, 599),
-                           "仙境危机": (1179,), "玉兔逐月": (1439,),
-                           "月宫厨房": (1440,), "国庆签到·千万灵魂": (1430,),
-                           "活动副本（往期）": (674, 675, 1180, 1181)}.items():
-            ends = [datetime.strptime(activities[i]['underTime'], '%Y/%m/%d-%H:%M:%S')
-                    for i in ids if i in activities]
-            if ends: self._limited_page_deadlines[title] = max(ends)
-        from moyuan_weekly import activity_deadline as moyuan_activity_deadline
-        self._limited_page_deadlines["魔渊诛邪（前八层）"] = moyuan_activity_deadline() or datetime.min
-        from fuguolai_activity import activity_deadline as fuguolai_deadline
-        self._limited_page_deadlines["福果来"] = fuguolai_deadline() or datetime.min
-        self._limited_page_deadlines.update(page_deadlines())
+        pages = list(self.limited_event_notebook.tabs())
+        from activity_config import page_deadlines, refresh_period_labels
+        self._limited_page_deadlines = page_deadlines()
         show_expired = tk.BooleanVar(value=False)
         visible = []
         def update_pages():
@@ -1800,14 +1784,17 @@ class ToolBoxApp(HalloweenPage, JiuZhuanPage, FeedDogPage, FeatherBagPage,
                 self.limited_event_notebook.select(visible[0])
             if visible: selector.current(visible.index(self.limited_event_notebook.select()))
         def refresh_activity_pages():
-            self._limited_page_deadlines.update(page_deadlines())
+            self._limited_page_deadlines = page_deadlines()
+            refresh_period_labels(self)
+            self._refresh_pingyi_config()
             update_pages()
-            daily = getattr(self, "my_daily_window", None)
-            if daily is not None:
-                if daily._alive():
-                    daily.render()
-                else:
-                    daily.refresh_catalog()
+            for daily in (getattr(self, "my_daily_window", None),
+                          getattr(self, "weekend_daily_window", None)):
+                if daily is not None:
+                    if daily._alive():
+                        daily.render()
+                    else:
+                        daily.refresh_catalog()
         self._refresh_activity_pages = refresh_activity_pages
         ttk.Checkbutton(navigation, text="显示已过期活动", variable=show_expired,
                         command=update_pages).pack(side="left", padx=8)
@@ -10399,7 +10386,7 @@ class ToolBoxApp(HalloweenPage, JiuZhuanPage, FeedDogPage, FeatherBagPage,
             self._log("[时光之舟] 刷新异常: %s" % e)
 
     _TIMEBOAT_PAGE_MAP = {
-        1: ("周本", "守卫须弥山城西"),
+        1: ("日常助手", "须弥山城东/南/北"),
         2: ("坐骑副本", "悲鸣冰川", "冰封层"),
         3: ("坐骑副本", "悲鸣冰川", "水岩层"),
         4: ("坐骑副本", "冰川（熔岩层）"),

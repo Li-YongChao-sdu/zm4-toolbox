@@ -96,14 +96,81 @@ def is_open(activity_id, current=None):
         return False
 
 
-def page_deadlines():
-    mapping = {'感恩节免费领取': (26690,), '缉妖令': (1259, 1260), '抓捕金甲战猿': (885, 886),
+def page_activity_ids():
+    mapping = {'万圣节': (44,), '九转炼丹': (1450,), '挑战屏翳': (250,251,252,1058), '感恩节免费领取': (26690,), '缉妖令': (1259, 1260), '抓捕金甲战猿': (885, 886),
                '重阳签到': (904,), '挑战年兽': (262, 263, 869), '挑战刑天': (101, 106, 599),
                '仙境危机': (1179,), '玉兔逐月': (1439,), '月宫厨房': (1440,),
                '国庆签到·千万灵魂': (1430,), '活动副本（往期）': (674, 675, 1180, 1181),
                '福果来': (1320,), '深海垂钓': (int(fishing_config()['activeId']),),
                '宠物加速养成': (int(collect_config(1)['activeId']),),
                '骑装加速养成': (int(collect_config(2)['activeId']),)}
+    # 已实现且接口不区分年度的喂狗粮，读取最新同名活动记录。
+    mapping['喂狗粮'] = tuple(int(r['id']) for r in rows('Activity.xml') if r.get('name') == '喂狗粮')
+    try:
+        period = int(json.loads((BASE / 'moyuan_weekly_config.json').read_text(encoding='utf-8-sig'))['actId'])
+        linked = [int(r['activityId']) for r in related_rows('ZhuXie.xml') if int(r['ZhuXieNum']) == period]
+    except (OSError,ValueError,TypeError,KeyError,RuntimeError): linked = []
+    mapping['魔渊诛邪（前八层）'] = tuple(linked)
+    return mapping
+
+
+def page_deadlines():
+    mapping = page_activity_ids()
     by_id = {int(row['id']): row for row in rows('Activity.xml')}
     return {title: max((datetime.strptime(by_id[key]['underTime'], FORMAT) for key in ids if key in by_id),
                        default=datetime.min) for title, ids in mapping.items()}
+
+
+def pingyi_config():
+    data = load()
+    dungeons = data['tables'].get('Dungeon.xml')
+    if dungeons is None:
+        bundled = json.loads((BASE / 'activity_runtime_config.json').read_text(encoding='utf-8-sig'))
+        if not data.get('sha256') or any(data.get(k) != bundled.get(k) for k in ('version','sha256')):
+            raise RuntimeError('本期屏翳关卡关联配置缺失，请手动更新配置')
+        dungeons = bundled['tables'].get('Dungeon.xml', [])
+    modes = {'普通':2064,'精英':2065,'噩梦':2066,'地狱':2121}
+    links = {2064:250,2065:251,2066:252,2121:1058}
+    activities = {int(r['id']):r for r in data['tables']['Activity.xml']}
+    by_mid = {int(r['id']):r for r in dungeons}
+    for mid, aid in links.items():
+        act, row = activities.get(aid,{}), by_mid.get(mid,{})
+        if (act.get('name') != '挑战屏翳' or int(act.get('dungeonId',0)) != mid
+                or int(row.get('dailyCountMax',-1)) != 1 or int(row.get('consumePointTicket',-1)) != 0
+                or row.get('classType') != ('SuoyungeD' if mid == 2121 else 'SuoyungeA')
+                or {int(i) for i in str(row.get('shareDungeonID','')).split(';') if i.isdigit()} != set(links)):
+            raise RuntimeError('本期屏翳关卡或免费次数规则变化，停止挑战')
+    return {'modes':modes,'activities':links,
+            'deadline':max(datetime.strptime(activities[aid]['underTime'], FORMAT) for aid in links.values()).strftime(FORMAT),'version':data['version']}
+
+
+def related_rows(table):
+    data = load()
+    if table in data['tables']: return copy.deepcopy(data['tables'][table])
+    bundled = json.loads((BASE / 'activity_runtime_config.json').read_text(encoding='utf-8-sig'))
+    if not data.get('sha256') or any(data.get(k) != bundled.get(k) for k in ('version','sha256')):
+        raise RuntimeError('最新配置缺少关联表：'+table)
+    if table not in bundled['tables']: raise RuntimeError('关联表缺失：'+table)
+    return copy.deepcopy(bundled['tables'][table])
+
+
+def period_text(title):
+    deadline = page_deadlines().get(title, datetime.min)
+    return '本期截止：%s（北京时间，随配置刷新）' % deadline.strftime(FORMAT) if deadline != datetime.min else '本地配置没有可用活动期限，请刷新配置'
+
+
+def add_period_label(app, parent, title):
+    from tkinter import ttk
+    labels = getattr(app,'_activity_period_labels',None)
+    if labels is None: labels = {}; app._activity_period_labels = labels
+    label = ttk.Label(parent,text=period_text(title),wraplength=850,foreground='gray')
+    label.pack(anchor='w',pady=6); labels[title]=label
+
+
+def refresh_period_labels(app):
+    for title,label in getattr(app,'_activity_period_labels',{}).items():
+        label.config(text=period_text(title))
+
+
+def page_is_open(title, current=None):
+    return any(is_open(aid, current) for aid in page_activity_ids().get(title, ()))

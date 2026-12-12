@@ -68,6 +68,8 @@ def torch_install_text():
 class JiuZhuanPage:
     def _build_jiuzhuan_tab(self):
         tab = self._limited_page('九转炼丹', padding=12)
+        from activity_config import add_period_label
+        add_period_label(self, tab, '九转炼丹')
         self.var_jiuzhuan_model = tk.StringVar(value=DEFAULT_MODEL)
         self.var_jiuzhuan_practice = tk.BooleanVar(value=False)
         self._jiuzhuan_stop = threading.Event()

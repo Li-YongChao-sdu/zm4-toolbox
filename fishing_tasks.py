@@ -107,31 +107,38 @@ class TaskRun:
         from material_collect import collect_slots, claim_and_repeat
         state = self.request('scene.copyHandler.collectData', {'q': 1, 'index': 1})
         slots = collect_slots(state['collectInfo'])
-        if not slots:
-            # One short round only; no point-ticket acceleration or power purchase.
-            row = next(r for r in definitions('025___Collect.xml.json') if str(r['id']) == '43')
-            power = self.scene['curRecord'].get('collectPower')
-            if power is None or int(power) < int(row['collectPower']):
-                raise Unavailable('采集体力不足，未开始采集')
-            self.request('scene.copyHandler.collectData', {'id': 43, 'num': 1, 'index': 1})
-            state = self.request('scene.copyHandler.collectData', {'q': 1, 'index': 1})
-            slots = collect_slots(state['collectInfo'])
-            if not slots:
-                raise RuntimeError('采集建立未确认，不重复派遣')
-        due = min(int(t['endTime']) for t in slots.values())
-        wait = max(0, due - int(state['serverTime'])) / 1000
-        if wait > 185:
-            raise Unavailable('原采集任务尚需%.0f秒，保留原任务，完成后再点击' % wait)
-        deadline = time.monotonic() + 190
-        while due > int(state['serverTime']):
-            wait = (due - int(state['serverTime'])) / 1000
-            if time.monotonic() >= deadline:
-                raise Unavailable('采集尚未到时，保留原任务')
-            self.log('等待材料采集完成，剩余约%.0f秒' % wait)
-            time.sleep(min(20, wait + 0.2))
-            state = self.request('scene.copyHandler.collectData', {'q': 1, 'index': 1})
+        if slots:
+            if not any(int(t['endTime']) <= int(state['serverTime']) for t in slots.values()):
+                raise Unavailable('已有未完成采集，保留原任务；不等待、不自动取消')
+            self.refresh()
+            claim_and_repeat(self.request, definitions('025___Collect.xml.json'), self.scene, self.log)
+            return
+        row = next(r for r in definitions('025___Collect.xml.json') if str(r['id']) == '43')
+        power = self.scene['curRecord'].get('collectPower')
+        if power is None or int(power) < int(row['collectPower']):
+            raise Unavailable('采集体力不足，未开始采集')
+        if bag(self.scene)[1] < 1:
+            raise Unavailable('道具背包不足1格，未开始采集')
+        created = self.request('scene.copyHandler.collectData', {'id': 43, 'num': 1, 'index': 1})
+        own_slots = collect_slots(created.get('collectInfo'))
+        state = self.request('scene.copyHandler.collectData', {'q': 1, 'index': 1})
+        slots = collect_slots(state['collectInfo'])
+        if len(slots) != 1 or slots != own_slots:
+            raise RuntimeError('新采集无法唯一确认，不自动取消或重试')
+        index, task = next(iter(slots.items()))
+        if str(task.get('id')) != '43' or int(task.get('num', 0)) != 1:
+            raise RuntimeError('新采集内容不匹配，不取消任何任务')
+        result = self.request('scene.copyHandler.endCollectData',
+                              {'type': 0, 'isSubGem': 0, 'index': str(index), 'num': 1})
+        if result.get('needGem', 0) != 0 or result.get('isSubGem', 0) != 0:
+            raise RuntimeError('免费停止采集回包异常，停止后续任务')
+        state = self.request('scene.copyHandler.collectData', {'q': 1, 'index': 1})
+        if collect_slots(state['collectInfo']):
+            raise RuntimeError('停止后仍有采集记录，不重复操作')
         self.refresh()
-        claim_and_repeat(self.request, definitions('025___Collect.xml.json'), self.scene, self.log)
+        if task_states(self.entry, self.scene)[9003] not in (1, 2):
+            raise Unavailable('本期服务器尚未计入采集任务，不重复采集或花点券')
+        self.log('新建1轮采集后免费停止，重登确认垂钓任务已完成；无需等待采集到时')
 
     def ice(self):
         self.clear(2001)

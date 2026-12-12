@@ -23,21 +23,15 @@ def load_config():
     return config
 
 
-@lru_cache(maxsize=1)
 def activity_deadline():
-    """启动时读取本地本期配置；ZhuXie.activityId 关联 Activity.underTime，不联网轮询。"""
+    """Use newest local linked tables, while keeping the validated replay period guard."""
     try:
-        folder = BASE / 'output_cg1_20260921_1_2'
-        rows = json.loads((folder / '250___ZhuXie.xml.json').read_text(encoding='utf-8-sig'))['RECORD']
-        rows = [rows] if isinstance(rows, dict) else rows
+        from activity_config import related_rows, activity
         period = int(load_config()['actId'])
-        row = next(r for r in rows if int(r['ZhuXieNum']) == period)
-        activities = json.loads((folder / '002___Activity.xml.json').read_text(encoding='utf-8-sig'))['RECORD']
-        activities = [activities] if isinstance(activities, dict) else activities
-        activity = next(r for r in activities if str(r['id']) == str(row['activityId']))
-        return datetime.strptime(activity['underTime'], '%Y/%m/%d-%H:%M:%S')
-    except (OSError, ValueError, KeyError, TypeError, StopIteration):
-        return None
+        row = next(r for r in related_rows('ZhuXie.xml') if int(r['ZhuXieNum']) == period)
+        record = activity(row['activityId'])
+        return datetime.strptime(record['underTime'], '%Y/%m/%d-%H:%M:%S')
+    except (OSError,ValueError,KeyError,TypeError,StopIteration,RuntimeError): return None
 
 
 def activity_expired(now=None):

@@ -33,3 +33,10 @@ dist/
 !release/*.zip
 !release/**/*.exe
 
+
+# 周末日常本地配置
+my_daily_weekend_favorites.json
+my_daily_weekend_resets.json
+
+# 坐骑批量为个人存档配置
+mount_copy_batches.json
