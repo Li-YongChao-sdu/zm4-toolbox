@@ -32,11 +32,11 @@ class Returns(unittest.TestCase):
     def test_new_unknown_activity_does_not_add_page(self):
         self.data['tables']['Activity.xml'].append({'id':'999999','name':'新玩法','underTime':'2026/12/20-23:59:59'})
         with patch.object(cfg,'load',return_value=self.data):self.assertNotIn('新玩法',cfg.page_deadlines())
-    def test_moyuan_date_uses_latest_link_and_is_not_cached(self):
+    def test_moyuan_deadline_uses_latest_zhuxie_show_time(self):
         import moyuan_weekly as m
         period=m.load_config()['actId']
         link=next(r for r in self.data['tables']['ZhuXie.xml'] if int(r['ZhuXieNum'])==period)
-        aid=int(link['activityId']);self.extend({aid})
+        link['showTime']='2026/12/20-23:59:59'
         with patch.object(cfg,'load',return_value=self.data):self.assertEqual(m.activity_deadline(),datetime(2026,12,20,23,59,59))
     def test_supported_pages_missing_rows_fail_closed(self):
         self.data['tables']['Activity.xml']=[r for r in self.data['tables']['Activity.xml'] if int(r['id'])!=44]

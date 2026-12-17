@@ -1,0 +1,1432 @@
+{
+ "format": "zm4-builtin-live-index-v1",
+ "version": 5950,
+ "period": 5,
+ "source": "孙悟空/唐僧/八戒/沙僧/小白龙/玉兔/哪吒 7个角色榜第5期前30条有效且非外挂打法（已隐去玩家名）",
+ "rule": "剔除报告缺失(code500)、无按键或帧数低于该角色前35中位数75%的异常打法；按榜单顺序补足每角色30种；玩家名已替换为“分数分打法N”；悟空第一心法全部按外挂剔除",
+ "bundles": [
+  {
+   "file": "01_悟空_第二心法_30种.json",
+   "role": 1,
+   "roleName": "悟空",
+   "heart": 2,
+   "charID": 2006,
+   "count": 30,
+   "bytes": 174304,
+   "players": [
+    {
+     "rank": 2,
+     "score": 13477,
+     "frameNum": 419,
+     "label": "13477分打法1"
+    },
+    {
+     "rank": 2,
+     "score": 13477,
+     "frameNum": 418,
+     "label": "13477分打法2"
+    },
+    {
+     "rank": 4,
+     "score": 13460,
+     "frameNum": 439,
+     "label": "13460分打法1"
+    },
+    {
+     "rank": 4,
+     "score": 13460,
+     "frameNum": 440,
+     "label": "13460分打法2"
+    },
+    {
+     "rank": 4,
+     "score": 13460,
+     "frameNum": 445,
+     "label": "13460分打法3"
+    },
+    {
+     "rank": 4,
+     "score": 13460,
+     "frameNum": 439,
+     "label": "13460分打法4"
+    },
+    {
+     "rank": 4,
+     "score": 13460,
+     "frameNum": 448,
+     "label": "13460分打法5"
+    },
+    {
+     "rank": 4,
+     "score": 13460,
+     "frameNum": 445,
+     "label": "13460分打法6"
+    },
+    {
+     "rank": 4,
+     "score": 13460,
+     "frameNum": 446,
+     "label": "13460分打法7"
+    },
+    {
+     "rank": 4,
+     "score": 13460,
+     "frameNum": 442,
+     "label": "13460分打法8"
+    },
+    {
+     "rank": 4,
+     "score": 13460,
+     "frameNum": 437,
+     "label": "13460分打法9"
+    },
+    {
+     "rank": 4,
+     "score": 13460,
+     "frameNum": 449,
+     "label": "13460分打法10"
+    },
+    {
+     "rank": 4,
+     "score": 13460,
+     "frameNum": 449,
+     "label": "13460分打法11"
+    },
+    {
+     "rank": 4,
+     "score": 13460,
+     "frameNum": 448,
+     "label": "13460分打法12"
+    },
+    {
+     "rank": 4,
+     "score": 13460,
+     "frameNum": 443,
+     "label": "13460分打法13"
+    },
+    {
+     "rank": 4,
+     "score": 13460,
+     "frameNum": 445,
+     "label": "13460分打法14"
+    },
+    {
+     "rank": 4,
+     "score": 13460,
+     "frameNum": 449,
+     "label": "13460分打法15"
+    },
+    {
+     "rank": 4,
+     "score": 13460,
+     "frameNum": 444,
+     "label": "13460分打法16"
+    },
+    {
+     "rank": 4,
+     "score": 13460,
+     "frameNum": 449,
+     "label": "13460分打法17"
+    },
+    {
+     "rank": 4,
+     "score": 13460,
+     "frameNum": 447,
+     "label": "13460分打法18"
+    },
+    {
+     "rank": 4,
+     "score": 13460,
+     "frameNum": 444,
+     "label": "13460分打法19"
+    },
+    {
+     "rank": 4,
+     "score": 13460,
+     "frameNum": 445,
+     "label": "13460分打法20"
+    },
+    {
+     "rank": 4,
+     "score": 13460,
+     "frameNum": 446,
+     "label": "13460分打法21"
+    },
+    {
+     "rank": 4,
+     "score": 13460,
+     "frameNum": 447,
+     "label": "13460分打法22"
+    },
+    {
+     "rank": 4,
+     "score": 13460,
+     "frameNum": 449,
+     "label": "13460分打法23"
+    },
+    {
+     "rank": 4,
+     "score": 13460,
+     "frameNum": 445,
+     "label": "13460分打法24"
+    },
+    {
+     "rank": 4,
+     "score": 13460,
+     "frameNum": 444,
+     "label": "13460分打法25"
+    },
+    {
+     "rank": 4,
+     "score": 13460,
+     "frameNum": 441,
+     "label": "13460分打法26"
+    },
+    {
+     "rank": 4,
+     "score": 13460,
+     "frameNum": 444,
+     "label": "13460分打法27"
+    },
+    {
+     "rank": 4,
+     "score": 13460,
+     "frameNum": 442,
+     "label": "13460分打法28"
+    }
+   ]
+  },
+  {
+   "file": "02_唐僧_第一心法_30种.json",
+   "role": 2,
+   "roleName": "唐僧",
+   "heart": 1,
+   "charID": 2002,
+   "count": 30,
+   "bytes": 131225,
+   "players": [
+    {
+     "rank": 0,
+     "score": 13525,
+     "frameNum": 327,
+     "label": "13525分打法1"
+    },
+    {
+     "rank": 0,
+     "score": 13525,
+     "frameNum": 321,
+     "label": "13525分打法2"
+    },
+    {
+     "rank": 0,
+     "score": 13525,
+     "frameNum": 320,
+     "label": "13525分打法3"
+    },
+    {
+     "rank": 3,
+     "score": 13509,
+     "frameNum": 347,
+     "label": "13509分打法1"
+    },
+    {
+     "rank": 3,
+     "score": 13509,
+     "frameNum": 354,
+     "label": "13509分打法2"
+    },
+    {
+     "rank": 3,
+     "score": 13509,
+     "frameNum": 357,
+     "label": "13509分打法3"
+    },
+    {
+     "rank": 3,
+     "score": 13509,
+     "frameNum": 353,
+     "label": "13509分打法4"
+    },
+    {
+     "rank": 3,
+     "score": 13509,
+     "frameNum": 352,
+     "label": "13509分打法5"
+    },
+    {
+     "rank": 3,
+     "score": 13509,
+     "frameNum": 346,
+     "label": "13509分打法6"
+    },
+    {
+     "rank": 3,
+     "score": 13509,
+     "frameNum": 344,
+     "label": "13509分打法7"
+    },
+    {
+     "rank": 3,
+     "score": 13509,
+     "frameNum": 358,
+     "label": "13509分打法8"
+    },
+    {
+     "rank": 3,
+     "score": 13509,
+     "frameNum": 350,
+     "label": "13509分打法9"
+    },
+    {
+     "rank": 3,
+     "score": 13509,
+     "frameNum": 342,
+     "label": "13509分打法10"
+    },
+    {
+     "rank": 3,
+     "score": 13509,
+     "frameNum": 356,
+     "label": "13509分打法11"
+    },
+    {
+     "rank": 3,
+     "score": 13509,
+     "frameNum": 354,
+     "label": "13509分打法12"
+    },
+    {
+     "rank": 3,
+     "score": 13509,
+     "frameNum": 357,
+     "label": "13509分打法13"
+    },
+    {
+     "rank": 3,
+     "score": 13509,
+     "frameNum": 358,
+     "label": "13509分打法14"
+    },
+    {
+     "rank": 3,
+     "score": 13509,
+     "frameNum": 352,
+     "label": "13509分打法15"
+    },
+    {
+     "rank": 3,
+     "score": 13509,
+     "frameNum": 359,
+     "label": "13509分打法16"
+    },
+    {
+     "rank": 3,
+     "score": 13509,
+     "frameNum": 348,
+     "label": "13509分打法17"
+    },
+    {
+     "rank": 3,
+     "score": 13509,
+     "frameNum": 356,
+     "label": "13509分打法18"
+    },
+    {
+     "rank": 3,
+     "score": 13509,
+     "frameNum": 358,
+     "label": "13509分打法19"
+    },
+    {
+     "rank": 22,
+     "score": 13493,
+     "frameNum": 388,
+     "label": "13493分打法1"
+    },
+    {
+     "rank": 22,
+     "score": 13493,
+     "frameNum": 373,
+     "label": "13493分打法2"
+    },
+    {
+     "rank": 22,
+     "score": 13493,
+     "frameNum": 387,
+     "label": "13493分打法3"
+    },
+    {
+     "rank": 22,
+     "score": 13493,
+     "frameNum": 371,
+     "label": "13493分打法4"
+    },
+    {
+     "rank": 22,
+     "score": 13493,
+     "frameNum": 385,
+     "label": "13493分打法5"
+    },
+    {
+     "rank": 22,
+     "score": 13493,
+     "frameNum": 389,
+     "label": "13493分打法6"
+    },
+    {
+     "rank": 22,
+     "score": 13493,
+     "frameNum": 388,
+     "label": "13493分打法7"
+    },
+    {
+     "rank": 22,
+     "score": 13493,
+     "frameNum": 383,
+     "label": "13493分打法8"
+    }
+   ]
+  },
+  {
+   "file": "03_八戒_第一心法_30种.json",
+   "role": 3,
+   "roleName": "八戒",
+   "heart": 1,
+   "charID": 2003,
+   "count": 30,
+   "bytes": 111834,
+   "players": [
+    {
+     "rank": 1,
+     "score": 13525,
+     "frameNum": 324,
+     "label": "13525分打法1"
+    },
+    {
+     "rank": 1,
+     "score": 13525,
+     "frameNum": 329,
+     "label": "13525分打法2"
+    },
+    {
+     "rank": 1,
+     "score": 13525,
+     "frameNum": 327,
+     "label": "13525分打法3"
+    },
+    {
+     "rank": 1,
+     "score": 13525,
+     "frameNum": 327,
+     "label": "13525分打法4"
+    },
+    {
+     "rank": 1,
+     "score": 13525,
+     "frameNum": 329,
+     "label": "13525分打法5"
+    },
+    {
+     "rank": 1,
+     "score": 13525,
+     "frameNum": 324,
+     "label": "13525分打法6"
+    },
+    {
+     "rank": 1,
+     "score": 13525,
+     "frameNum": 326,
+     "label": "13525分打法7"
+    },
+    {
+     "rank": 1,
+     "score": 13525,
+     "frameNum": 329,
+     "label": "13525分打法8"
+    },
+    {
+     "rank": 1,
+     "score": 13525,
+     "frameNum": 319,
+     "label": "13525分打法9"
+    },
+    {
+     "rank": 1,
+     "score": 13525,
+     "frameNum": 327,
+     "label": "13525分打法10"
+    },
+    {
+     "rank": 1,
+     "score": 13525,
+     "frameNum": 324,
+     "label": "13525分打法11"
+    },
+    {
+     "rank": 1,
+     "score": 13525,
+     "frameNum": 319,
+     "label": "13525分打法12"
+    },
+    {
+     "rank": 1,
+     "score": 13525,
+     "frameNum": 328,
+     "label": "13525分打法13"
+    },
+    {
+     "rank": 1,
+     "score": 13525,
+     "frameNum": 329,
+     "label": "13525分打法14"
+    },
+    {
+     "rank": 1,
+     "score": 13525,
+     "frameNum": 323,
+     "label": "13525分打法15"
+    },
+    {
+     "rank": 1,
+     "score": 13525,
+     "frameNum": 326,
+     "label": "13525分打法16"
+    },
+    {
+     "rank": 1,
+     "score": 13525,
+     "frameNum": 327,
+     "label": "13525分打法17"
+    },
+    {
+     "rank": 1,
+     "score": 13525,
+     "frameNum": 320,
+     "label": "13525分打法18"
+    },
+    {
+     "rank": 1,
+     "score": 13525,
+     "frameNum": 325,
+     "label": "13525分打法19"
+    },
+    {
+     "rank": 1,
+     "score": 13525,
+     "frameNum": 329,
+     "label": "13525分打法20"
+    },
+    {
+     "rank": 1,
+     "score": 13525,
+     "frameNum": 324,
+     "label": "13525分打法21"
+    },
+    {
+     "rank": 1,
+     "score": 13525,
+     "frameNum": 327,
+     "label": "13525分打法22"
+    },
+    {
+     "rank": 1,
+     "score": 13525,
+     "frameNum": 329,
+     "label": "13525分打法23"
+    },
+    {
+     "rank": 25,
+     "score": 13509,
+     "frameNum": 350,
+     "label": "13509分打法1"
+    },
+    {
+     "rank": 25,
+     "score": 13509,
+     "frameNum": 337,
+     "label": "13509分打法2"
+    },
+    {
+     "rank": 25,
+     "score": 13509,
+     "frameNum": 338,
+     "label": "13509分打法3"
+    },
+    {
+     "rank": 25,
+     "score": 13509,
+     "frameNum": 350,
+     "label": "13509分打法4"
+    },
+    {
+     "rank": 25,
+     "score": 13509,
+     "frameNum": 358,
+     "label": "13509分打法5"
+    },
+    {
+     "rank": 25,
+     "score": 13509,
+     "frameNum": 349,
+     "label": "13509分打法6"
+    },
+    {
+     "rank": 25,
+     "score": 13509,
+     "frameNum": 355,
+     "label": "13509分打法7"
+    }
+   ]
+  },
+  {
+   "file": "04_沙僧_第二心法_30种.json",
+   "role": 4,
+   "roleName": "沙僧",
+   "heart": 2,
+   "charID": 2009,
+   "count": 30,
+   "bytes": 200412,
+   "players": [
+    {
+     "rank": 0,
+     "score": 13493,
+     "frameNum": 389,
+     "label": "13493分打法1"
+    },
+    {
+     "rank": 0,
+     "score": 13493,
+     "frameNum": 383,
+     "label": "13493分打法2"
+    },
+    {
+     "rank": 0,
+     "score": 13493,
+     "frameNum": 385,
+     "label": "13493分打法3"
+    },
+    {
+     "rank": 3,
+     "score": 13460,
+     "frameNum": 440,
+     "label": "13460分打法1"
+    },
+    {
+     "rank": 3,
+     "score": 13460,
+     "frameNum": 433,
+     "label": "13460分打法2"
+    },
+    {
+     "rank": 3,
+     "score": 13460,
+     "frameNum": 439,
+     "label": "13460分打法3"
+    },
+    {
+     "rank": 3,
+     "score": 13460,
+     "frameNum": 439,
+     "label": "13460分打法4"
+    },
+    {
+     "rank": 3,
+     "score": 13460,
+     "frameNum": 447,
+     "label": "13460分打法5"
+    },
+    {
+     "rank": 8,
+     "score": 13444,
+     "frameNum": 465,
+     "label": "13444分打法1"
+    },
+    {
+     "rank": 8,
+     "score": 13444,
+     "frameNum": 472,
+     "label": "13444分打法2"
+    },
+    {
+     "rank": 8,
+     "score": 13444,
+     "frameNum": 474,
+     "label": "13444分打法3"
+    },
+    {
+     "rank": 8,
+     "score": 13444,
+     "frameNum": 474,
+     "label": "13444分打法4"
+    },
+    {
+     "rank": 8,
+     "score": 13444,
+     "frameNum": 479,
+     "label": "13444分打法5"
+    },
+    {
+     "rank": 8,
+     "score": 13444,
+     "frameNum": 465,
+     "label": "13444分打法6"
+    },
+    {
+     "rank": 8,
+     "score": 13444,
+     "frameNum": 472,
+     "label": "13444分打法7"
+    },
+    {
+     "rank": 8,
+     "score": 13444,
+     "frameNum": 451,
+     "label": "13444分打法8"
+    },
+    {
+     "rank": 16,
+     "score": 13428,
+     "frameNum": 489,
+     "label": "13428分打法1"
+    },
+    {
+     "rank": 16,
+     "score": 13428,
+     "frameNum": 495,
+     "label": "13428分打法2"
+    },
+    {
+     "rank": 16,
+     "score": 13428,
+     "frameNum": 506,
+     "label": "13428分打法3"
+    },
+    {
+     "rank": 16,
+     "score": 13428,
+     "frameNum": 509,
+     "label": "13428分打法4"
+    },
+    {
+     "rank": 16,
+     "score": 13428,
+     "frameNum": 499,
+     "label": "13428分打法5"
+    },
+    {
+     "rank": 16,
+     "score": 13428,
+     "frameNum": 489,
+     "label": "13428分打法6"
+    },
+    {
+     "rank": 16,
+     "score": 13428,
+     "frameNum": 490,
+     "label": "13428分打法7"
+    },
+    {
+     "rank": 16,
+     "score": 13428,
+     "frameNum": 505,
+     "label": "13428分打法8"
+    },
+    {
+     "rank": 16,
+     "score": 13428,
+     "frameNum": 502,
+     "label": "13428分打法9"
+    },
+    {
+     "rank": 16,
+     "score": 13428,
+     "frameNum": 483,
+     "label": "13428分打法10"
+    },
+    {
+     "rank": 16,
+     "score": 13428,
+     "frameNum": 482,
+     "label": "13428分打法11"
+    },
+    {
+     "rank": 16,
+     "score": 13428,
+     "frameNum": 506,
+     "label": "13428分打法12"
+    },
+    {
+     "rank": 16,
+     "score": 13428,
+     "frameNum": 509,
+     "label": "13428分打法13"
+    },
+    {
+     "rank": 16,
+     "score": 13428,
+     "frameNum": 509,
+     "label": "13428分打法14"
+    }
+   ]
+  },
+  {
+   "file": "05_小白龙_第一心法_30种.json",
+   "role": 5,
+   "roleName": "小白龙",
+   "heart": 1,
+   "charID": 2005,
+   "count": 30,
+   "bytes": 146721,
+   "players": [
+    {
+     "rank": 1,
+     "score": 13477,
+     "frameNum": 411,
+     "label": "13477分打法1"
+    },
+    {
+     "rank": 1,
+     "score": 13477,
+     "frameNum": 416,
+     "label": "13477分打法2"
+    },
+    {
+     "rank": 1,
+     "score": 13477,
+     "frameNum": 394,
+     "label": "13477分打法3"
+    },
+    {
+     "rank": 4,
+     "score": 13460,
+     "frameNum": 426,
+     "label": "13460分打法1"
+    },
+    {
+     "rank": 4,
+     "score": 13460,
+     "frameNum": 448,
+     "label": "13460分打法2"
+    },
+    {
+     "rank": 4,
+     "score": 13460,
+     "frameNum": 446,
+     "label": "13460分打法3"
+    },
+    {
+     "rank": 4,
+     "score": 13460,
+     "frameNum": 437,
+     "label": "13460分打法4"
+    },
+    {
+     "rank": 4,
+     "score": 13460,
+     "frameNum": 446,
+     "label": "13460分打法5"
+    },
+    {
+     "rank": 4,
+     "score": 13460,
+     "frameNum": 446,
+     "label": "13460分打法6"
+    },
+    {
+     "rank": 4,
+     "score": 13460,
+     "frameNum": 437,
+     "label": "13460分打法7"
+    },
+    {
+     "rank": 4,
+     "score": 13460,
+     "frameNum": 439,
+     "label": "13460分打法8"
+    },
+    {
+     "rank": 4,
+     "score": 13460,
+     "frameNum": 449,
+     "label": "13460分打法9"
+    },
+    {
+     "rank": 4,
+     "score": 13460,
+     "frameNum": 440,
+     "label": "13460分打法10"
+    },
+    {
+     "rank": 4,
+     "score": 13460,
+     "frameNum": 445,
+     "label": "13460分打法11"
+    },
+    {
+     "rank": 4,
+     "score": 13460,
+     "frameNum": 444,
+     "label": "13460分打法12"
+    },
+    {
+     "rank": 4,
+     "score": 13460,
+     "frameNum": 424,
+     "label": "13460分打法13"
+    },
+    {
+     "rank": 4,
+     "score": 13460,
+     "frameNum": 449,
+     "label": "13460分打法14"
+    },
+    {
+     "rank": 4,
+     "score": 13460,
+     "frameNum": 441,
+     "label": "13460分打法15"
+    },
+    {
+     "rank": 4,
+     "score": 13460,
+     "frameNum": 449,
+     "label": "13460分打法16"
+    },
+    {
+     "rank": 21,
+     "score": 13444,
+     "frameNum": 476,
+     "label": "13444分打法1"
+    },
+    {
+     "rank": 21,
+     "score": 13444,
+     "frameNum": 470,
+     "label": "13444分打法2"
+    },
+    {
+     "rank": 21,
+     "score": 13444,
+     "frameNum": 478,
+     "label": "13444分打法3"
+    },
+    {
+     "rank": 21,
+     "score": 13444,
+     "frameNum": 477,
+     "label": "13444分打法4"
+    },
+    {
+     "rank": 21,
+     "score": 13444,
+     "frameNum": 470,
+     "label": "13444分打法5"
+    },
+    {
+     "rank": 21,
+     "score": 13444,
+     "frameNum": 478,
+     "label": "13444分打法6"
+    },
+    {
+     "rank": 21,
+     "score": 13444,
+     "frameNum": 479,
+     "label": "13444分打法7"
+    },
+    {
+     "rank": 21,
+     "score": 13444,
+     "frameNum": 478,
+     "label": "13444分打法8"
+    },
+    {
+     "rank": 21,
+     "score": 13444,
+     "frameNum": 475,
+     "label": "13444分打法9"
+    },
+    {
+     "rank": 21,
+     "score": 13444,
+     "frameNum": 477,
+     "label": "13444分打法10"
+    },
+    {
+     "rank": 31,
+     "score": 13428,
+     "frameNum": 508,
+     "label": "13428分打法1"
+    }
+   ]
+  },
+  {
+   "file": "06_玉兔_第二心法_30种.json",
+   "role": 6,
+   "roleName": "玉兔",
+   "heart": 2,
+   "charID": 20006,
+   "count": 30,
+   "bytes": 143840,
+   "players": [
+    {
+     "rank": 1,
+     "score": 13460,
+     "frameNum": 429,
+     "label": "13460分打法1"
+    },
+    {
+     "rank": 1,
+     "score": 13460,
+     "frameNum": 438,
+     "label": "13460分打法2"
+    },
+    {
+     "rank": 3,
+     "score": 13444,
+     "frameNum": 466,
+     "label": "13444分打法1"
+    },
+    {
+     "rank": 3,
+     "score": 13444,
+     "frameNum": 469,
+     "label": "13444分打法2"
+    },
+    {
+     "rank": 3,
+     "score": 13444,
+     "frameNum": 476,
+     "label": "13444分打法3"
+    },
+    {
+     "rank": 3,
+     "score": 13444,
+     "frameNum": 466,
+     "label": "13444分打法4"
+    },
+    {
+     "rank": 3,
+     "score": 13444,
+     "frameNum": 476,
+     "label": "13444分打法5"
+    },
+    {
+     "rank": 3,
+     "score": 13444,
+     "frameNum": 475,
+     "label": "13444分打法6"
+    },
+    {
+     "rank": 3,
+     "score": 13444,
+     "frameNum": 479,
+     "label": "13444分打法7"
+    },
+    {
+     "rank": 3,
+     "score": 13444,
+     "frameNum": 471,
+     "label": "13444分打法8"
+    },
+    {
+     "rank": 3,
+     "score": 13444,
+     "frameNum": 473,
+     "label": "13444分打法9"
+    },
+    {
+     "rank": 3,
+     "score": 13444,
+     "frameNum": 473,
+     "label": "13444分打法10"
+    },
+    {
+     "rank": 3,
+     "score": 13444,
+     "frameNum": 479,
+     "label": "13444分打法11"
+    },
+    {
+     "rank": 3,
+     "score": 13444,
+     "frameNum": 478,
+     "label": "13444分打法12"
+    },
+    {
+     "rank": 16,
+     "score": 13428,
+     "frameNum": 505,
+     "label": "13428分打法1"
+    },
+    {
+     "rank": 16,
+     "score": 13428,
+     "frameNum": 497,
+     "label": "13428分打法2"
+    },
+    {
+     "rank": 16,
+     "score": 13428,
+     "frameNum": 507,
+     "label": "13428分打法3"
+    },
+    {
+     "rank": 16,
+     "score": 13428,
+     "frameNum": 496,
+     "label": "13428分打法4"
+    },
+    {
+     "rank": 16,
+     "score": 13428,
+     "frameNum": 506,
+     "label": "13428分打法5"
+    },
+    {
+     "rank": 16,
+     "score": 13428,
+     "frameNum": 508,
+     "label": "13428分打法6"
+    },
+    {
+     "rank": 16,
+     "score": 13428,
+     "frameNum": 508,
+     "label": "13428分打法7"
+    },
+    {
+     "rank": 16,
+     "score": 13428,
+     "frameNum": 498,
+     "label": "13428分打法8"
+    },
+    {
+     "rank": 16,
+     "score": 13428,
+     "frameNum": 504,
+     "label": "13428分打法9"
+    },
+    {
+     "rank": 16,
+     "score": 13428,
+     "frameNum": 495,
+     "label": "13428分打法10"
+    },
+    {
+     "rank": 16,
+     "score": 13428,
+     "frameNum": 500,
+     "label": "13428分打法11"
+    },
+    {
+     "rank": 16,
+     "score": 13428,
+     "frameNum": 483,
+     "label": "13428分打法12"
+    },
+    {
+     "rank": 16,
+     "score": 13428,
+     "frameNum": 492,
+     "label": "13428分打法13"
+    },
+    {
+     "rank": 16,
+     "score": 13428,
+     "frameNum": 491,
+     "label": "13428分打法14"
+    },
+    {
+     "rank": 16,
+     "score": 13428,
+     "frameNum": 505,
+     "label": "13428分打法15"
+    },
+    {
+     "rank": 16,
+     "score": 13428,
+     "frameNum": 490,
+     "label": "13428分打法16"
+    }
+   ]
+  },
+  {
+   "file": "07_哪吒_第二心法_30种.json",
+   "role": 7,
+   "roleName": "哪吒",
+   "heart": 2,
+   "charID": 20007,
+   "count": 30,
+   "bytes": 72795,
+   "players": [
+    {
+     "rank": 0,
+     "score": 13525,
+     "frameNum": 308,
+     "label": "13525分打法1"
+    },
+    {
+     "rank": 0,
+     "score": 13525,
+     "frameNum": 309,
+     "label": "13525分打法2"
+    },
+    {
+     "rank": 2,
+     "score": 13509,
+     "frameNum": 358,
+     "label": "13509分打法1"
+    },
+    {
+     "rank": 2,
+     "score": 13509,
+     "frameNum": 358,
+     "label": "13509分打法2"
+    },
+    {
+     "rank": 2,
+     "score": 13509,
+     "frameNum": 356,
+     "label": "13509分打法3"
+    },
+    {
+     "rank": 2,
+     "score": 13509,
+     "frameNum": 358,
+     "label": "13509分打法4"
+    },
+    {
+     "rank": 2,
+     "score": 13509,
+     "frameNum": 355,
+     "label": "13509分打法5"
+    },
+    {
+     "rank": 2,
+     "score": 13509,
+     "frameNum": 358,
+     "label": "13509分打法6"
+    },
+    {
+     "rank": 2,
+     "score": 13509,
+     "frameNum": 359,
+     "label": "13509分打法7"
+    },
+    {
+     "rank": 2,
+     "score": 13509,
+     "frameNum": 353,
+     "label": "13509分打法8"
+    },
+    {
+     "rank": 2,
+     "score": 13509,
+     "frameNum": 346,
+     "label": "13509分打法9"
+    },
+    {
+     "rank": 2,
+     "score": 13509,
+     "frameNum": 352,
+     "label": "13509分打法10"
+    },
+    {
+     "rank": 2,
+     "score": 13509,
+     "frameNum": 358,
+     "label": "13509分打法11"
+    },
+    {
+     "rank": 2,
+     "score": 13509,
+     "frameNum": 358,
+     "label": "13509分打法12"
+    },
+    {
+     "rank": 2,
+     "score": 13509,
+     "frameNum": 352,
+     "label": "13509分打法13"
+    },
+    {
+     "rank": 2,
+     "score": 13509,
+     "frameNum": 355,
+     "label": "13509分打法14"
+    },
+    {
+     "rank": 2,
+     "score": 13509,
+     "frameNum": 356,
+     "label": "13509分打法15"
+    },
+    {
+     "rank": 2,
+     "score": 13509,
+     "frameNum": 355,
+     "label": "13509分打法16"
+    },
+    {
+     "rank": 2,
+     "score": 13509,
+     "frameNum": 355,
+     "label": "13509分打法17"
+    },
+    {
+     "rank": 2,
+     "score": 13509,
+     "frameNum": 359,
+     "label": "13509分打法18"
+    },
+    {
+     "rank": 2,
+     "score": 13509,
+     "frameNum": 355,
+     "label": "13509分打法19"
+    },
+    {
+     "rank": 2,
+     "score": 13509,
+     "frameNum": 346,
+     "label": "13509分打法20"
+    },
+    {
+     "rank": 2,
+     "score": 13509,
+     "frameNum": 358,
+     "label": "13509分打法21"
+    },
+    {
+     "rank": 2,
+     "score": 13509,
+     "frameNum": 351,
+     "label": "13509分打法22"
+    },
+    {
+     "rank": 2,
+     "score": 13509,
+     "frameNum": 351,
+     "label": "13509分打法23"
+    },
+    {
+     "rank": 2,
+     "score": 13509,
+     "frameNum": 357,
+     "label": "13509分打法24"
+    },
+    {
+     "rank": 2,
+     "score": 13509,
+     "frameNum": 354,
+     "label": "13509分打法25"
+    },
+    {
+     "rank": 2,
+     "score": 13509,
+     "frameNum": 358,
+     "label": "13509分打法26"
+    },
+    {
+     "rank": 2,
+     "score": 13509,
+     "frameNum": 357,
+     "label": "13509分打法27"
+    },
+    {
+     "rank": 2,
+     "score": 13509,
+     "frameNum": 355,
+     "label": "13509分打法28"
+    }
+   ]
+  }
+ ],
+ "excluded": [
+  {
+   "role": 1,
+   "roleName": "悟空",
+   "idx": 1,
+   "rank": 0,
+   "score": 13574,
+   "heart": 1,
+   "frameNum": 221,
+   "total_keys": 40,
+   "frames_len": 19,
+   "power": 2197719,
+   "reason": "帧数明显异常(低于中位数75%)",
+   "label": "异常打法1"
+  },
+  {
+   "role": 3,
+   "roleName": "八戒",
+   "idx": 1,
+   "rank": 0,
+   "score": 13607,
+   "heart": 1,
+   "frameNum": 166,
+   "total_keys": 74,
+   "frames_len": 34,
+   "power": 3714988,
+   "reason": "帧数明显异常(低于中位数75%)",
+   "label": "异常打法2"
+  },
+  {
+   "role": 5,
+   "roleName": "小白龙",
+   "idx": 1,
+   "rank": 0,
+   "score": 13607,
+   "heart": 1,
+   "frameNum": 171,
+   "total_keys": 0,
+   "frames_len": 1,
+   "power": 2361509,
+   "reason": "无按键/帧数异常",
+   "label": "异常打法3"
+  },
+  {
+   "role": 6,
+   "roleName": "玉兔",
+   "idx": 1,
+   "rank": 0,
+   "score": 13525,
+   "heart": 2,
+   "frameNum": 329,
+   "total_keys": 122,
+   "frames_len": 43,
+   "power": 2774610,
+   "reason": "帧数明显异常(低于中位数75%)",
+   "label": "异常打法4"
+  },
+  {
+   "role": 1,
+   "roleName": "悟空",
+   "idx": 1,
+   "rank": 0,
+   "score": 13574,
+   "heart": 1,
+   "frameNum": 221,
+   "total_keys": 40,
+   "frames_len": 19,
+   "power": 2197719,
+   "reason": "悟空第一心法按外挂剔除",
+   "label": "异常打法5"
+  },
+  {
+   "role": 1,
+   "roleName": "悟空",
+   "idx": 2,
+   "rank": 1,
+   "score": 13493,
+   "heart": 1,
+   "frameNum": 360,
+   "total_keys": 140,
+   "frames_len": 70,
+   "power": 3704224,
+   "reason": "悟空第一心法按外挂剔除",
+   "label": "异常打法6"
+  }
+ ]
+}

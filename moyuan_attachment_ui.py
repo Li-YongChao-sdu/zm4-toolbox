@@ -8,17 +8,27 @@ from tkinter import ttk, messagebox
 
 def attachment_directory():
     base = Path(sys.executable).resolve().parent if getattr(sys, "frozen", False) else Path(__file__).resolve().parent
-    return base / "独立附件" / "魔渊回放研究室_附件"
+    roots = [base] if getattr(sys, "frozen", False) else [base, base.parent]
+    candidates = []
+    for root in roots:
+        candidates.append(root / "独立附件" / "魔渊回放研究室_v5950ef")
+        candidates.append(root / "独立附件" / "魔渊回放研究室_附件")
+    for path in candidates:
+        if path.exists():
+            return path
+    return candidates[0]
 
 
 def build_panel(app, parent):
-    from moyuan_offline_ui import build_panel as build_offline_panel
-    build_offline_panel(app, parent)
     folder = attachment_directory()
-    ttk.Label(parent, text="魔渊第九层录像研究室 · 独立附件", font=("Microsoft YaHei", 12, "bold")).pack(anchor="w", pady=(8, 12))
-    ttk.Label(parent, text="读取榜单录像 → 导出自身快照 → 网页匹配与本地验证 → 导出实战操作 → 游戏内挑战。\n"
-              "附件独立运行；使用本期 v5870 主文件，通过 Fiddler 替换加载。工具箱登录不会自动传入附件。",
-              wraplength=650, justify="left").pack(anchor="w", pady=8)
+    guide = "README.md" if (folder / "README.md").exists() else "开始前必读.md"
+    ttk.Label(parent, text="魔渊第九层录像研究室 · 独立附件（最新版 v5950ef）",
+              font=("Microsoft YaHei", 12, "bold")).pack(anchor="w", pady=(8, 12))
+    ttk.Label(parent, text="新版流程：Fiddler 替换 v5950ef.swf → 游戏内批量读取榜单 → 导出自身快照 → "
+              "网页筛选/同种子A/B对照/技能觉醒对比 → 导出回放或实战操作 → 游戏内运行。\n"
+              "附件独立运行，工具箱登录不会自动传入附件；仅支持 v5950ef 本期第九层，角色和心法必须与操作来源一致。\n"
+              "支持自定义属性、同种子对照、直接导出实战操作、多打法随机抽取，以及内置打法文件夹（7个角色心法包、共210种打法）。",
+              wraplength=680, justify="left").pack(anchor="w", pady=8)
 
     def open_item(relative=None):
         target = folder / relative if relative else folder
@@ -32,11 +42,13 @@ def build_panel(app, parent):
 
     actions = ttk.Frame(parent)
     actions.pack(fill="x", pady=10)
-    for column, (title, relative) in enumerate((("打开研究室网页", "研究室.html"), ("查看完整流程", "开始前必读.md"), ("打开附件文件夹", None))):
+    for column, (title, relative) in enumerate((("打开研究室网页", "研究室.html"), ("查看完整流程", guide), ("打开附件文件夹", None))):
         ttk.Button(actions, text=title, command=lambda name=relative: open_item(name)).grid(row=column // 2, column=column % 2, sticky="w", padx=(0, 12), pady=5)
-    ttk.Label(parent, text="游戏内使用“导入回放/实战JSON”。实战持续预备与自动重试需手动开启；成功自动停止，F9急停。\n"
-              "同分可能不替换服务器录像，需自行保留本次录制。其他配置仍需分别验证。",
-              wraplength=650, justify="left").pack(anchor="w", pady=8)
+    ttk.Label(parent, text="游戏内使用：\n"
+              "• 本地回放：导入回放/实战JSON → 回放连测开关 → 导出批量结果；不会提交战绩。\n"
+              "• 实战打法：导入单打法或多打法随机包 → F8 实战持续预备 → 手动进入单人魔渊第九层。\n"
+              "• 每次实战会从所选包内随机抽一种操作；F7 自动重新挑战默认开启，成功自动停止；F9/实战急停可随时停止并松键。",
+              wraplength=680, justify="left").pack(anchor="w", pady=8)
     ttk.Label(parent, text="附件位置（可选中复制）：").pack(anchor="w", pady=(12, 3))
     path_text = tk.StringVar(value=str(folder))
     ttk.Entry(parent, textvariable=path_text, state="readonly").pack(fill="x", pady=3)

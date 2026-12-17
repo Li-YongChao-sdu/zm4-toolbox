@@ -876,6 +876,8 @@ class ToolBoxApp(HalloweenPage, JiuZhuanPage, FeedDogPage, FeatherBagPage,
         ("jiyao", "缉妖令", "_do_jiyao_run", "btn_jiyao_run"),
         ("fuguolai", "福果来（600分）", "_do_fuguolai_run", "btn_fuguolai_run",
          "开图等待10秒后完成600分结算并领取；每天1次免费，次数用完跳过，不花点券。"),
+        ("christmas_dungeon", "热闹圣诞节 跑酷（仅打剩余次数）", "_do_christmas_dungeon_run", "btn_xmas_dungeon",
+         "只打圣诞跑酷今日剩余免费次数，不送礼、不购买额外次数；至少预留5个空背包格。"),
         ("luohan", "罗汉堂", "_do_luohan_run", "btn_luohan_run"),
         ("special_dizang", "地藏冥殿", "_do_dizang_run", "btn_special_run_dizang"),
         ("special_xukong", "虚空藏院", "_do_xukong_run", "btn_special_run_xukong"),
@@ -1722,6 +1724,10 @@ class ToolBoxApp(HalloweenPage, JiuZhuanPage, FeedDogPage, FeatherBagPage,
         from fuguolai_activity import start
         start(self)
 
+    def _do_christmas_dungeon_run(self):
+        from christmas_activity import start_dungeon
+        start_dungeon(self)
+
     def _do_jiyao_run(self):
         from jiyao_activity import start
         start(self)
@@ -1755,6 +1761,8 @@ class ToolBoxApp(HalloweenPage, JiuZhuanPage, FeedDogPage, FeatherBagPage,
         build_thanksgiving_tab(self)
         from fuguolai_activity import build_tab as build_fuguolai_tab
         build_fuguolai_tab(self)
+        from christmas_activity import build_tab as build_christmas_tab
+        build_christmas_tab(self)
         self._build_million_soul_tab()
         pages = list(self.limited_event_notebook.tabs())
         from activity_config import page_deadlines, refresh_period_labels

@@ -10,7 +10,7 @@ class Pingyi(unittest.TestCase):
     def test_returning_modes_and_shared_free_rules(self):
         data=cfg.pingyi_config()
         self.assertEqual(data['modes'],{'普通':2064,'精英':2065,'噩梦':2066,'地狱':2121})
-        self.assertEqual(data['version'],'cg1_20261207_1')
+        self.assertEqual(data['version'],'cg1_20261214_1')
         self.assertEqual(data['deadline'],'2026/12/20-23:59:59')
     def test_deadline_is_from_activity_table(self):
         data=copy.deepcopy(cfg.load())

@@ -24,13 +24,12 @@ def load_config():
 
 
 def activity_deadline():
-    """Use newest local linked tables, while keeping the validated replay period guard."""
+    """使用最新ZhuXie表的挑战截止时间（showTime），不缓存旧配置。"""
     try:
-        from activity_config import related_rows, activity
+        from activity_config import related_rows
         period = int(load_config()['actId'])
         row = next(r for r in related_rows('ZhuXie.xml') if int(r['ZhuXieNum']) == period)
-        record = activity(row['activityId'])
-        return datetime.strptime(record['underTime'], '%Y/%m/%d-%H:%M:%S')
+        return datetime.strptime(row['showTime'], '%Y/%m/%d-%H:%M:%S')
     except (OSError,ValueError,KeyError,TypeError,StopIteration,RuntimeError): return None
 
 
