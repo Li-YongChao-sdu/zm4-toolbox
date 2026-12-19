@@ -49,14 +49,14 @@ def _discover():
         links = list(dict.fromkeys(links))
         if len(links) != 1:
             raise ValueError('官网造四客户端入口不唯一或格式已变化')
-        # 新版入口文件名直接带客户端构建号，例如 v5900a.htm -> 590。
-        build = re.search(r'/v(\d{4,5})[a-z]?\.htm(?:[?#].*)?$', links[0], re.I)
+        # 新版入口文件名直接带客户端构建号，例如 v5900a.htm -> 590、v5950ef.htm -> 595。
+        build = re.search(r'/v(\d{4,5})[a-z]*\.htm(?:[?#].*)?$', links[0], re.I)
         if build:
             version = int(build.group(1)) // 10
             return version, {'page': PAGE, 'launcher': links[0], 'movie': links[0]}
         launcher = _fetch(session, links[0], headers)
         launcher.raise_for_status()
-        movies = re.findall(r'(?:src|value)\s*=\s*[\x22\x27]([^\x22\x27]*v(\d{4,5})\.swf)[\x22\x27]', launcher.text, re.I)
+        movies = re.findall(r'(?:src|value)\s*=\s*[\x22\x27]([^\x22\x27]*v(\d{4,5})[a-z]*\.swf)[\x22\x27]', launcher.text, re.I)
         builds = {int(build) for _, build in movies}
         if len(builds) != 1:
             raise ValueError('官方启动页未提供唯一客户端版本')
