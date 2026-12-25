@@ -84,6 +84,23 @@ def fish_once(flow, scene, config, index, state, log=lambda text: None):
     return result
 
 
+def batch_stop_reason(scene, config, index):
+    """批量钓鱼继续前检查鱼钩与背包；返回停止原因文本，None 表示可继续。"""
+    if not 1 <= int(index) <= 6:
+        return '未知鱼种'
+    spec = json.loads(config['fish%d' % int(index)])
+    if int(spec['index']) != int(index) or int(spec['changeNum']) <= 0:
+        return '鱼种配置无效'
+    counts, free = bag(scene)
+    hook, amount, reward = int(spec['changeId']), int(spec['changeNum']), int(spec['giveId'])
+    have = counts.get(hook, 0)
+    if have < amount:
+        return '已有鱼钩不足（%s需要%d个，当前%d个），已自动停止' % (spec['name'], amount, have)
+    if free < 1 and reward not in counts:
+        return '背包不足1格，已自动停止'
+    return None
+
+
 def verify_catch(before, after, spec, result):
     if points(before) != points(after):
         raise RuntimeError('重登核对点券/累计消费不一致')
@@ -237,6 +254,13 @@ def build_tab(app):
     selection = ttk.Combobox(page, values=values, state='readonly', width=40)
     selection.current(1)
     selection.pack(anchor='w', pady=5)
+    batch_row = ttk.Frame(page)
+    batch_row.pack(anchor='w', pady=(0, 4))
+    ttk.Label(batch_row, text='批量钓鱼次数：').pack(side='left')
+    batch_times = tk.StringVar(value='10')
+    batch_spin = ttk.Spinbox(batch_row, from_=1, to=99, width=5, textvariable=batch_times)
+    batch_spin.pack(side='left', padx=6)
+    ttk.Label(batch_row, text='次（1—99，按所选鱼种消耗对应鱼钩；次数用尽、鱼钩/背包不足或冷却异常时自动停止）').pack(side='left')
     status = tk.StringVar(value='登录后读取钓鱼状态；完成主题挑战、悬赏等任务后可领取鱼钩。')
     ttk.Label(page, textvariable=status, wraplength=850, justify='left').pack(anchor='w', pady=8)
     bar = ttk.Frame(page)
@@ -271,7 +295,7 @@ def build_tab(app):
         if identity_busy(app) or getattr(app, '_limited_activity_busy', False):
             app._log('[深海垂钓] 其他任务正在运行，请稍后操作')
             return
-        selected_goods, exchange_quantity = None, None
+        selected_goods, exchange_quantity, batch_limit = None, None, None
         if action == 'exchange':
             try:
                 if not 0 <= box_choice.current() < len(goods):
@@ -283,6 +307,12 @@ def build_tab(app):
             except ValueError as error:
                 app._log('[深海垂钓] ' + str(error))
                 return
+        elif action == 'fish_batch':
+            text = batch_times.get().strip()
+            if not text.isascii() or not text.isdigit() or not 1 <= int(text) <= 99:
+                app._log('[深海垂钓] 批量钓鱼次数必须是1至99的整数')
+                return
+            batch_limit = int(text)
         client, slot = app.client, app.current_save['index']
         index = choices[selection.current()][0]
         auto_soul_buy = app.var_pet_wan_soul_buy.get()
@@ -317,6 +347,59 @@ def build_tab(app):
                         caught = fish_once(guarded, scene, live, index, state, log)
                     finally:
                         app._fishing_last_attempt = time.monotonic()
+                elif action == 'fish_batch':
+                    spec = json.loads(live['fish%d' % index])
+                    completed = 0
+                    stop_reason = None
+                    for cast_no in range(1, batch_limit + 1):
+                        require_open(live['activeId'])
+                        reason = batch_stop_reason(scene, live, index)
+                        if reason:
+                            stop_reason = reason
+                            break
+                        last = getattr(app, '_fishing_last_attempt', 0)
+                        wait = max(0.0, last + 3.5 - time.monotonic())
+                        cd_wait = max(0, int(state['fish']['cdTime']) - int(state['serverTime'])) / 1000.0
+                        if cd_wait > 0:
+                            wait = max(wait, cd_wait + 0.25)
+                        if wait > 60:
+                            stop_reason = '冷却等待超过60秒（%.1f秒），已自动停止' % wait
+                            break
+                        if wait > 0:
+                            log('等待垂钓冷却 %.1f 秒...' % wait)
+                            time.sleep(wait)
+                            require_identity(app, client, slot)
+                            state = state_request(guarded, live, baseline)
+                        if int(state['fish']['cdTime']) > int(state['serverTime']):
+                            stop_reason = '服务器垂钓冷却尚未结束，已自动停止'
+                            break
+                        app._fishing_last_attempt = time.monotonic()
+                        try:
+                            caught = fish_once(guarded, scene, live, index, state, log)
+                        finally:
+                            app._fishing_last_attempt = time.monotonic()
+                        flow.disconnect()
+                        flow = None
+                        require_identity(app, client, slot)
+                        flow, entry, after_scene = app._connect_and_enter(slot, expected_client=client)
+                        guarded = IdentityBoundFlow(flow, lambda: require_identity(app, client, slot))
+                        if points(after_scene) != baseline:
+                            raise RuntimeError('重登核对点券/累计消费不一致，停止批量钓鱼')
+                        verify_catch(scene, after_scene, spec, caught)
+                        completed += 1
+                        log('批量钓鱼进度 %d/%d：%s，鱼钩扣除与奖励到账核对通过'
+                            % (completed, batch_limit, spec['name']))
+                        scene = after_scene
+                        state = state_request(guarded, live, baseline)
+                        counts_now, free_now = bag(scene)
+                        hooks_now = {key: counts_now.get(key, 0) for key in map(int, live['hookId'].split(';'))}
+                        progress_text = '批量钓鱼 %d/%d 次完成；鱼钩%s；背包空格%d' % (
+                            completed, batch_limit, hooks_now, free_now)
+                        app.root.after(0, lambda value=progress_text: status.set(value))
+                    if stop_reason:
+                        log('批量钓鱼已自动停止：%s（完成 %d/%d 次）' % (stop_reason, completed, batch_limit))
+                    else:
+                        log('批量钓鱼完成：共 %d/%d 次' % (completed, batch_limit))
                 elif action == 'claim':
                     claim_ready(guarded, entry, scene, live, log)
                 elif action == 'exchange':
@@ -370,7 +453,8 @@ def build_tab(app):
         threading.Thread(target=worker, daemon=True).start()
 
     for title, action in (('一键完成六项任务并领取鱼钩', 'complete'), ('读取钓鱼状态', 'refresh'),
-                          ('领取已完成任务/进度鱼钩', 'claim'), ('钓取所选鱼种一次', 'fish')):
+                          ('领取已完成任务/进度鱼钩', 'claim'), ('钓取所选鱼种一次', 'fish'),
+                          ('批量钓取所选鱼种', 'fish_batch')):
         button = ttk.Button(bar, text=title, command=lambda key=action: start(key))
         button.pack(side='left', padx=4)
         button.daily_hidden = action != 'claim'

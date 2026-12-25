@@ -2,15 +2,11 @@
 
 独立页面模块，只通过 build_tab(app) 挂到主界面；不修改 zm4_toolbox 的其它逻辑。
 """
-import json
 import threading
 import time
-from pathlib import Path
 import tkinter as tk
 from tkinter import ttk, messagebox
 
-BASE = Path(__file__).resolve().parent / "output_cg1_20260921_1_2"
-TASKTYPE_FILE = BASE / "210___TaskType.xml.json"
 FILTERS = ("可操作", "通关型", "可接", "进行中", "可领奖", "已完成", "全部")
 OPERABLE = {"可接", "进行中", "可领奖"}
 
@@ -19,11 +15,12 @@ def load_defs(app):
     app._side_task_defs = {}
     app._side_task_load_error = None
     try:
-        records = json.loads(TASKTYPE_FILE.read_text(encoding="utf-8")).get("RECORD", [])
+        from activity_config import related_rows
+        records = related_rows('TaskType.xml')
         for row in records:
             if isinstance(row, dict) and str(row.get("taskClass")) == "1":
                 app._side_task_defs[int(row["id"])] = row
-    except (OSError, ValueError, KeyError) as exc:
+    except (OSError, ValueError, KeyError, RuntimeError) as exc:
         app._side_task_load_error = str(exc)
 
 
@@ -307,6 +304,7 @@ def do_check(app):
     if not app.client or app.current_save is None:
         return
     slot = app.current_save["index"]
+    load_defs(app)
     app.btn_side_task_check.config(state="disabled")
     app.lbl_side_task_summary.config(text="正在读取槽%d的支线任务…" % slot)
 

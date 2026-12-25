@@ -71,9 +71,22 @@ def _wilson(hits, total):
 
 @lru_cache(maxsize=1)
 def _names():
+    result = {'Dungeon': {}, 'Monster': {}, 'Prop': {}, 'Equipment': {}, 'Feather': {}, 'Soul': {}}
+    try:
+        from activity_config import equip_names, prop_names, related_rows
+        result['Dungeon'] = {str(r['id']): r.get('name', '') for r in related_rows('Dungeon.xml')
+                             if isinstance(r, dict) and r.get('id') is not None}
+        result['Prop'] = dict(prop_names())
+        result['Equipment'] = dict(equip_names())
+        for key, table in (('Feather', 'Feather.xml'), ('Soul', 'Soul.xml')):
+            result[key] = {str(r['id']): r.get('name', '') for r in related_rows(table)
+                           if isinstance(r, dict) and r.get('id') is not None}
+    except Exception:
+        pass
     config = Path(__file__).parent / 'output_cg1_20260921_1_2'
-    result = {}
     for suffix in ('Dungeon', 'Monster', 'Prop', 'Equipment', 'Feather', 'Soul'):
+        if result[suffix]:
+            continue
         table = {}
         for path in config.glob('*___' + suffix + '.xml.json'):
             for row in json.loads(path.read_text(encoding='utf-8')).get('RECORD', []):

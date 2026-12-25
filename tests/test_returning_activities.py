@@ -198,7 +198,7 @@ class ReturningActivityTests(unittest.TestCase):
         with patch.dict(sys.modules, {'tkinter': fake}):
             fish.build_tab(app)
         actions = [w for w in created if 'command' in w.options]
-        self.assertEqual(len(actions), 5)
+        self.assertEqual(len(actions), 6)
         visible = [w for w in actions if not w.daily_hidden]
         self.assertEqual(len(visible), 1)
         self.assertIs(visible[0], app.btn_fishing_claim)
@@ -206,6 +206,14 @@ class ReturningActivityTests(unittest.TestCase):
         self.assertTrue(callable(visible[0].daily_run))
         for action in actions:
             action.options['command']()  # Logged-out controls never create a session.
+
+    def test_batch_fishing_stop_conditions(self):
+        self.assertIsNone(fish.batch_stop_reason(self.scene, self.config, 2))
+        self.scene['curRecord']['itemsBag']['items'] = []
+        self.assertIn('鱼钩不足', fish.batch_stop_reason(self.scene, self.config, 2))
+        self.scene['curRecord']['itemsBag']['items'] = [{'id': 144100020, 'count': 1}]
+        self.scene['curRecord']['itemsBag']['itemCount'] = 1
+        self.assertIn('背包不足', fish.batch_stop_reason(self.scene, self.config, 2))
 
     def test_my_daily_filters_out_fishing_and_read_only_buttons(self):
         import ast

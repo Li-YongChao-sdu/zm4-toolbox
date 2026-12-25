@@ -615,13 +615,11 @@ class LimitedActivityPages:
         slots = collect.get("slots") or {}
         if not isinstance(slots, dict): slots = {str(i): s for i, s in enumerate(slots) if s}
         used = self._horse_collect_used(entry, scene, state)
-        base = os.path.join(os.path.dirname(os.path.abspath(__file__)), "output_cg1_20260921_1_2")
-        from activity_config import collect_config, require_open
+        from activity_config import collect_config, related_rows, require_open
         config = collect_config(2)
         if action in ('begin', 'rebegin'):
             require_open(config['activeId'])
-        with open(os.path.join(base, "086___Horse.xml.json"), encoding="utf-8") as file:
-            names = {str(r["id"]): r.get("name", r["id"]) for r in json.load(file)["RECORD"]}
+        names = {str(r["id"]): r.get("name", r["id"]) for r in related_rows('Horse.xml')}
         horses = (scene["curRecord"].get("horseList") or {}).get("horses") or []
         if isinstance(horses, dict): horses = list(horses.values())
         horses = list({h["entityId"]: h for h in horses}.values())

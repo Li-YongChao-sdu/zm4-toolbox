@@ -1,15 +1,19 @@
 """神秘商店：已开启货架按格位号降序购买。"""
-import json,threading,time
-from pathlib import Path
+import threading,time
 import tkinter as tk
 from tkinter import ttk,messagebox
 
 
+def _config_rows(table):
+    from activity_config import related_rows
+    return related_rows(table)
+
+
 def buy(flow,scene,limit,log,entry=None):
-    config=json.loads((Path(__file__).parent/'output_cg1_20260921_1_2/179___ShopItem.xml.json').read_text(encoding='utf-8'))['RECORD']
+    config=_config_rows('ShopItem.xml')
     goods={str(r['id']):r for r in config}
     vip=int(scene['user'].get('vipLevel',0) or 0)
-    vip_rows=json.loads((Path(__file__).parent/'output_cg1_20260921_1_2/236___VIP.xml.json').read_text(encoding='utf-8'))['RECORD']
+    vip_rows=_config_rows('VIP.xml')
     vip_config=next((r for r in vip_rows if int(r['id'])==vip), None)
     if vip_config is None:raise RuntimeError('未知VIP等级，无法确认购买次数')
     extra=max(0,int(vip_config.get('stallNum',0)))

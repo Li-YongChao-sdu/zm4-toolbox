@@ -1,6 +1,4 @@
 """羽毛背包：查看羽毛词条，按品质批量分解为羽枝。"""
-import json
-from pathlib import Path
 import threading
 import time
 import tkinter as tk
@@ -9,8 +7,6 @@ from tkinter import ttk, messagebox
 MELT_ITEM_ID = 172300001
 # 6 级是上古羽毛、7 级不可分解，批量分解一律禁止。
 BLOCKED_QUALITY = 6
-CONFIG_FOLDERS = ('output_cg1_20260921_1_2', 'upcoming_assets_20261102/config_unpacked',
-                  'config_review_20261012_2/decoded')
 
 QUALITY_NAMES = {1: "1级", 2: "2级", 3: "3级", 4: "4级", 6: "6级(上古)", 7: "7级"}
 ATTR_NAMES = {
@@ -23,17 +19,9 @@ ATTR_NAMES = {
 PERCENT_ATTRS = {"magRes", "reduceMagDef", "hit", "dodge", "critical", "toughness"}
 
 
-def _records(name):
-    root = Path(__file__).resolve().parent
-    for folder in CONFIG_FOLDERS:
-        path = root / folder / name
-        if path.exists():
-            return json.loads(path.read_text(encoding='utf-8-sig'))['RECORD']
-    raise RuntimeError('缺少配置：' + name)
-
-
 def feather_config():
-    return {int(row['id']): row for row in _records('057___Feather.xml.json')}
+    from activity_config import related_rows
+    return {int(row['id']): row for row in related_rows('Feather.xml')}
 
 
 def _number(value):

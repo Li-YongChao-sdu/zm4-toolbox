@@ -8,6 +8,7 @@ import os
 import json
 import threading
 import copy
+import shutil
 from datetime import datetime, timedelta
 from toolbox_audit import AuditFlow, ui_log, take_error, directory as audit_directory, flush_now as flush_audit
 
@@ -17,23 +18,40 @@ SUPPLY_DROP_IDS = frozenset({"120100001", "120200001", "120100002",
                              "120000001", "120000002", "120000003", "120000004", "120300001"})
 
 
-def _load_soul_name_map():
-    """魂器名称表（188___Soul），用于掉落日志显示中文名。"""
-    path = os.path.join(os.path.dirname(os.path.abspath(__file__)),
-                        "output_cg1_20260921_1_2", "188___Soul.xml.json")
-    names = {}
+def latest_prop_names():
     try:
-        with open(path, encoding="utf-8") as f:
-            data = json.load(f)
-        records = data.get("RECORD", data if isinstance(data, list) else [])
-        if isinstance(records, dict):
-            records = [records]
-        for r in records:
-            if isinstance(r, dict):
-                names[str(r.get("id"))] = r.get("name", "?")
+        from activity_config import prop_names
+        names = prop_names()
+        if names:
+            return names
     except Exception:
         pass
-    return names
+    return {}
+
+
+def latest_equip_names():
+    try:
+        from activity_config import equip_names
+        names = equip_names()
+        if names:
+            return names
+    except Exception:
+        pass
+    return {}
+
+
+def latest_table_names(table):
+    try:
+        from activity_config import related_rows
+        return {str(r['id']): str(r.get('name') or r['id'])
+                for r in related_rows(table) if isinstance(r, dict) and 'id' in r}
+    except Exception:
+        return {}
+
+
+def _load_soul_name_map():
+    """魂器名称表（最新配置 Soul.xml），用于掉落日志显示中文名。"""
+    return latest_table_names('Soul.xml')
 
 
 SOUL_NAME_MAP = _load_soul_name_map()
@@ -130,83 +148,6 @@ FOREST_PETS = {
     2000900: ("鱼丸", "泡泡鱼"),
     2001000: ("孤犬", "寂寞狗"),
     2001800: ("炎马", "咴咴马"),
-}
-
-MAIN_LEVELS = [
-    (65, "金蟾宝宫"),
-    (64, "伏龙宝树"),
-    (63, "天禄金山"),
-    (62, "血河池"),
-    (61, "万世冥阁"),
-    (60, "幽都鬼城"),
-    (59, "桃止山"),
-    (58, "业火莲台"),
-    (57, "九泉"),
-    (56, "罗酆谷"),
-    (55, "往生路"),
-    (54, "彼岸花海"),
-    (53, "抱犊山"),
-    (52, "梦影寺"),
-    (51, "岁暮荒园"),
-    (50, "罗浮山"),
-    (49, "播冢山巅"),
-    (48, "通冥铁索"),
-    (47, "孤魂岭"),
-    (46, "不周山"),
-    (45, "幕山"),
-    (44, "寒暑水"),
-    (43, "七叶树窟"),
-    (42, "菩提道场"),
-    (41, "蓝毗尼园"),
-    (40, "凌云渡"),
-    (39, "星域"),
-    (38, "钟晷极地"),
-    (37, "太虚星河"),
-    (36, "夙夜径"),
-    (35, "壶中洞天"),
-    (34, "幻境阁"),
-    (33, "蜃楼城"),
-    (32, "冻天"),
-    (31, "寒山坡"),
-    (30, "苍梧渊"),
-    (29, "云川"),
-    (28, "浮天台"),
-    (27, "金玉宫"),
-    (26, "琉璃宫"),
-    (25, "万妖穴"),
-    (24, "七星洞"),
-    (23, "蝙蝠窟"),
-    (22, "桃花谷"),
-    (21, "水帘洞"),
-    (20, "花果山"),
-    (19, "傲来国"),
-    (18, "百仙园"),
-    (17, "金沙村"),
-    (16, "冥海"),
-    (15, "万佛朝阁"),
-    (14, "锦绣峰"),
-    (13, "五台山口"),
-    (12, "金顶云海"),
-    (11, "清音阁"),
-    (10, "峨眉山道"),
-    (9, "法华灵洞"),
-    (8, "九龙宝殿"),
-    (7, "普陀山脚"),
-    (6, "神光金岭"),
-    (5, "双溪寺"),
-    (4, "九华山麓"),
-    (3, "未央宫"),
-    (2, "朱雀街"),
-    (1, "玄武门"),
-]
-
-# 新存档逐关实测：这些隐藏关是下一关的前置；其他隐藏分支不进入自动路线。
-MAINLINE_REQUIRED_HIDDEN = {
-    9: 1001, 19: 1009, 23: 1012, 40: 1020, 43: 1021,
-    45: 1022, 47: 1025, 48: 1026, 49: 1028, 50: 1029,
-    51: 1030, 52: 1033, 53: 1034, 54: 1035, 55: 1037,
-    56: 1038, 57: 1040, 58: 1042, 59: 1043, 60: 1044,
-    61: 1046, 62: 1047, 63: 1048, 64: 1049, 65: 1051,
 }
 
 # 只自动执行已用账号完整验证过的日常任务路由。
@@ -414,19 +355,18 @@ def _survival_reward_rows():
     if _SURVIVAL_REWARD_ROWS is None:
         rows = []
         try:
-            path = os.path.join(CONFIG_DIR, "156___QuestionReward.xml.json")
-            with open(path, encoding="utf-8") as file:
-                for record in _config_records(json.load(file)):
-                    prop_ids = [value for value in str(record.get("propId") or "").split(";") if value]
-                    counts = [value for value in str(record.get("num") or "").split(";") if value]
-                    if not prop_ids or len(prop_ids) != len(counts):
-                        continue
-                    rows.append({
-                        "id": int(record.get("id") or 0),
-                        "integral": int(record.get("questionIntegral") or 0),
-                        "items": [(prop_id, int(count)) for prop_id, count in zip(prop_ids, counts)],
-                    })
-        except (OSError, ValueError):
+            from activity_config import related_rows
+            for record in related_rows("QuestionReward.xml"):
+                prop_ids = [value for value in str(record.get("propId") or "").split(";") if value]
+                counts = [value for value in str(record.get("num") or "").split(";") if value]
+                if not prop_ids or len(prop_ids) != len(counts):
+                    continue
+                rows.append({
+                    "id": int(record.get("id") or 0),
+                    "integral": int(record.get("questionIntegral") or 0),
+                    "items": [(prop_id, int(count)) for prop_id, count in zip(prop_ids, counts)],
+                })
+        except (OSError, ValueError, RuntimeError, TypeError):
             rows = []
         _SURVIVAL_REWARD_ROWS = sorted(rows, key=lambda row: row["integral"])
     return _SURVIVAL_REWARD_ROWS
@@ -436,15 +376,7 @@ def _survival_prop_names():
     """道具ID到中文名，用于领奖弹窗展示。"""
     global _SURVIVAL_PROP_NAMES
     if _SURVIVAL_PROP_NAMES is None:
-        names = {}
-        try:
-            path = os.path.join(CONFIG_DIR, "150___Prop.xml.json")
-            with open(path, encoding="utf-8") as file:
-                for record in _config_records(json.load(file)):
-                    names[str(record.get("id"))] = str(record.get("name") or record.get("id"))
-        except (OSError, ValueError):
-            pass
-        _SURVIVAL_PROP_NAMES = names
+        _SURVIVAL_PROP_NAMES = latest_prop_names()
     return _SURVIVAL_PROP_NAMES
 
 
@@ -465,22 +397,18 @@ def _load_theme_challenge_config():
     rotation_start = datetime(2022, 5, 6).date()
     groups = THEME_CHALLENGE_FALLBACK
     try:
-        with open(os.path.join(CONFIG_DIR, "026___Common.xml.json"), "r", encoding="utf-8") as f:
-            common_records = _config_records(json.load(f))
+        from activity_config import related_rows
+        common_records = related_rows("Common.xml")
         if common_records:
             value = common_records[0].get("DungeonThemeStart")
             if value:
                 rotation_start = datetime.strptime(value, "%Y-%m-%d %H:%M:%S").date()
-
-        with open(os.path.join(CONFIG_DIR, "036___Dungeon.xml.json"), "r", encoding="utf-8") as f:
-            dungeon_records = _config_records(json.load(f))
+        dungeon_records = related_rows("Dungeon.xml")
         dungeon_names = {
             str(record.get("id")): record.get("name", "")
             for record in dungeon_records if isinstance(record, dict)
         }
-
-        with open(os.path.join(CONFIG_DIR, "044___DungeonThemeList.xml.json"), "r", encoding="utf-8") as f:
-            theme_records = _config_records(json.load(f))
+        theme_records = related_rows("DungeonThemeList.xml")
         configured_groups = {}
         for record in theme_records:
             if not isinstance(record, dict):
@@ -520,16 +448,11 @@ def get_theme_rotation_period(now=None):
 
 
 QUESTION_MAP = {}
-if os.path.exists(CONFIG_DIR):
-    try:
-        with open(os.path.join(CONFIG_DIR, "154___Question.xml.json"), "r", encoding="utf-8") as f:
-            qdata = json.load(f)
-        qrecs = qdata.get("RECORD", [])
-        if isinstance(qrecs, dict):
-            qrecs = [qrecs]
-        QUESTION_MAP = {str(r["id"]): r for r in qrecs}
-    except:
-        pass
+try:
+    from activity_config import related_rows as _related_rows
+    QUESTION_MAP = {str(r["id"]): r for r in _related_rows("Question.xml") if isinstance(r, dict)}
+except Exception:
+    pass
 
 ATTR_NAMES = {
     "born": "出身", "health": "健康", "power": "力量",
@@ -585,6 +508,7 @@ MOON_KITCHEN_REWARDS = {
 from limited_activity_pages import LimitedActivityPages
 from account_profiles import AccountProfiles
 from my_daily import MyDailyWindow, load_schedule, save_schedule, schedule_path, update_schedule_identity
+from my_daily import PROFILE_NAMES, load_active_profile, save_active_profile, profile_variant_path
 
 
 from jiuzhuan_ui import JiuZhuanPage
@@ -623,6 +547,7 @@ class ToolBoxApp(HalloweenPage, JiuZhuanPage, FeedDogPage, FeatherBagPage,
         self._dice_stop_event = threading.Event()
         self._forest_stop_event = threading.Event()
 
+        self._active_profile_name = load_active_profile(self.MY_DAILY_FAVORITES)
         self._build_ui()
         self._quick_restore()
         self.root.protocol("WM_DELETE_WINDOW", self._close_toolbox)
@@ -897,6 +822,18 @@ class ToolBoxApp(HalloweenPage, JiuZhuanPage, FeedDogPage, FeatherBagPage,
     def _build_quick_tab(self):
         page = ttk.Frame(self.notebook, padding=12)
         self.notebook.add(page, text="一键运行")
+        profile_bar = ttk.Frame(page)
+        profile_bar.pack(fill="x", pady=(0, 10))
+        ttk.Label(profile_bar, text="配置档：").pack(side="left")
+        self.var_profile_selector = tk.StringVar(
+            master=page, value=getattr(self, "_active_profile_name", PROFILE_NAMES[0]))
+        self.combo_profile_selector = ttk.Combobox(
+            profile_bar, textvariable=self.var_profile_selector, values=PROFILE_NAMES,
+            state="readonly", width=8)
+        self.combo_profile_selector.pack(side="left", padx=4)
+        self.combo_profile_selector.bind("<<ComboboxSelected>>", self._on_main_profile_selected)
+        ttk.Label(profile_bar, text="切换后同时切换“我的日常”收藏与各副本页面设置",
+                  foreground="#666").pack(side="left", padx=6)
         ttk.Label(page, text="「我的日常」为独立窗口，点击下方按钮打开。",
                   font=("微软雅黑", 11, "bold")).pack(anchor="w", pady=(0, 10))
         ttk.Button(page, text="打开「我的日常」窗口",
@@ -953,31 +890,98 @@ class ToolBoxApp(HalloweenPage, JiuZhuanPage, FeedDogPage, FeatherBagPage,
             for index, child in enumerate(value):
                 yield from ToolBoxApp._quick_walk_vars(child, path + (str(index),), depth + 1)
 
-    def _quick_save(self):
+    def _quick_config_file(self, profile_name=None):
+        name = profile_name or getattr(self, "_active_profile_name", None) or PROFILE_NAMES[0]
+        if name not in PROFILE_NAMES:
+            name = PROFILE_NAMES[0]
+        return str(profile_variant_path(self.QUICK_CONFIG_FILE, name))
+
+    def _profile_switch_blocked(self):
+        stop = getattr(self, "btn_quick_stop", None)
+        try:
+            if stop is not None and bool(stop.instate(["!disabled"])):
+                return True
+        except tk.TclError:
+            pass
+        daily = getattr(self, "my_daily_window", None)
+        if daily is not None and getattr(daily, "_auto_running", False):
+            return True
+        return False
+
+    def _on_main_profile_selected(self, event=None):
+        name = self.var_profile_selector.get()
+        old_name = getattr(self, "_active_profile_name", PROFILE_NAMES[0])
+        if name == old_name:
+            return
+        if name not in PROFILE_NAMES:
+            self.var_profile_selector.set(old_name)
+            return
+        if self._profile_switch_blocked():
+            self.var_profile_selector.set(old_name)
+            self._log("[配置档] 有任务运行中，暂不能切换配置档")
+            return
+        self._on_daily_profile_switch(old_name, name)
+
+    def _quick_save(self, profile_name=None):
+        name = profile_name or getattr(self, "_active_profile_name", None) or PROFILE_NAMES[0]
         variables = []
-        for name, value in self.__dict__.items():
-            if name in ("save_var", "quick_task_vars"):
+        for name_attr, value in self.__dict__.items():
+            if name_attr in ("save_var", "quick_task_vars", "var_profile_selector"):
                 continue
-            for path, variable in self._quick_walk_vars(value, (name,)):
+            for path, variable in self._quick_walk_vars(value, (name_attr,)):
                 try:
                     variables.append({"path": path, "value": variable.get()})
                 except tk.TclError:
                     pass
         entries = {}
-        for name in ("entry_peach3", "entry_peach9", "entry_yutu_score"):
-            widget = getattr(self, name, None)
+        for name_attr in ("entry_peach3", "entry_peach9", "entry_yutu_score"):
+            widget = getattr(self, name_attr, None)
             if widget is not None:
-                entries[name] = widget.get()
+                entries[name_attr] = widget.get()
         data = {"version": 2,
                 "save_index": self.current_save["index"] if self.current_save else getattr(self, "_quick_saved_save", None),
                 "tasks": {key: var.get() for key, var in self.quick_task_vars.items()},
                 "variables": variables, "entries": entries}
         try:
-            with open(self.QUICK_CONFIG_FILE, "w", encoding="utf-8") as file:
+            with open(self._quick_config_file(name), "w", encoding="utf-8") as file:
                 json.dump(data, file, ensure_ascii=False, indent=2)
-            self.lbl_quick_status.config(text="配置已保存，下次启动自动恢复", foreground="green")
+            status = getattr(self, "lbl_quick_status", None)
+            if status is not None:
+                status.config(text="配置已保存（%s），下次启动自动恢复" % name, foreground="green")
         except OSError as exc:
             messagebox.showerror("保存失败", str(exc))
+
+    def _on_daily_profile_switch(self, old_name, new_name):
+        if old_name == new_name:
+            return
+        if old_name in PROFILE_NAMES:
+            try:
+                self._quick_save(old_name)
+            except Exception as exc:
+                self._log("[配置档] 保存%s页面配置失败：%s" % (old_name, exc))
+        self._active_profile_name = new_name
+        try:
+            save_active_profile(self.MY_DAILY_FAVORITES, new_name)
+        except OSError as exc:
+            self._log("[配置档] 写入配置档状态失败：%s" % exc)
+        self._quick_restore(new_name)
+        selector = getattr(self, "var_profile_selector", None)
+        if selector is not None:
+            try:
+                selector.set(new_name)
+            except tk.TclError:
+                pass
+        for attr in ("my_daily_window", "weekend_daily_window"):
+            window = getattr(self, attr, None)
+            if window is None or not getattr(window, "profiles_enabled", False):
+                continue
+            if getattr(window, "profile_name", None) == new_name:
+                continue
+            try:
+                window.apply_profile_switch(new_name)
+            except Exception as exc:
+                self._log("[配置档] 同步%s失败：%s" % (attr, exc))
+        self._log("[配置档] 已切换到%s，页面设置已载入" % new_name)
 
     def _open_quick_window(self):
         window = getattr(self, "quick_window", None)
@@ -997,14 +1001,15 @@ class ToolBoxApp(HalloweenPage, JiuZhuanPage, FeedDogPage, FeatherBagPage,
         window = getattr(self, "weekend_daily_window", None)
         if window is None:
             path = os.path.join(BASE_DIR, "my_daily_weekend_favorites.json")
-            window = WeekendDailyWindow(self, self.QUICK_TASKS, path)
+            window = WeekendDailyWindow(self, self.QUICK_TASKS, path, enable_profiles=True)
             self.weekend_daily_window = window
         window.open()
 
     def _open_my_daily_window(self):
         window = getattr(self, "my_daily_window", None)
         if window is None:
-            window = MyDailyWindow(self, self.QUICK_TASKS, self.MY_DAILY_FAVORITES)
+            window = MyDailyWindow(self, self.QUICK_TASKS, self.MY_DAILY_FAVORITES,
+                                   enable_profiles=True)
             self.my_daily_window = window
         window.open()
 
@@ -1081,9 +1086,20 @@ class ToolBoxApp(HalloweenPage, JiuZhuanPage, FeedDogPage, FeatherBagPage,
         flush_audit()          # 关窗前把日志/统计队列写完
         self.root.destroy()
 
-    def _quick_restore(self):
+    def _quick_restore(self, profile_name=None):
+        name = profile_name or getattr(self, "_active_profile_name", None) or PROFILE_NAMES[0]
+        if name not in PROFILE_NAMES:
+            name = PROFILE_NAMES[0]
+        path = self._quick_config_file(name)
+        if name != PROFILE_NAMES[0] and not os.path.exists(path):
+            base_path = self._quick_config_file(PROFILE_NAMES[0])
+            if os.path.exists(base_path):
+                try:
+                    shutil.copyfile(base_path, path)
+                except OSError:
+                    pass
         try:
-            with open(self.QUICK_CONFIG_FILE, "r", encoding="utf-8") as file:
+            with open(path, "r", encoding="utf-8") as file:
                 data = json.load(file)
         except (OSError, ValueError):
             return
@@ -1114,7 +1130,7 @@ class ToolBoxApp(HalloweenPage, JiuZhuanPage, FeedDogPage, FeatherBagPage,
             # 全局过滤每次启动默认开启，旧配置中的关闭值不覆盖此默认。
             if path == ["var_skip_supply_pickups"]:
                 continue
-            if not path or path[0] in ("save_var", "quick_task_vars"):
+            if not path or path[0] in ("save_var", "quick_task_vars", "var_profile_selector"):
                 continue
             if legacy_before_battle and path == ["var_auto_daily_before_battle"]:
                 continue          # 旧版本默认勾选的战前接任务，升级后一律回到未勾选
@@ -1763,6 +1779,10 @@ class ToolBoxApp(HalloweenPage, JiuZhuanPage, FeedDogPage, FeatherBagPage,
         build_fuguolai_tab(self)
         from christmas_activity import build_tab as build_christmas_tab
         build_christmas_tab(self)
+        from xiongshou_activity import build_tab as build_xiongshou_tab
+        build_xiongshou_tab(self)
+        from yunxiao_sign import build_tab as build_yunxiao_sign_tab
+        build_yunxiao_sign_tab(self)
         self._build_million_soul_tab()
         pages = list(self.limited_event_notebook.tabs())
         from activity_config import page_deadlines, refresh_period_labels
@@ -1796,6 +1816,9 @@ class ToolBoxApp(HalloweenPage, JiuZhuanPage, FeedDogPage, FeatherBagPage,
             refresh_period_labels(self)
             self._refresh_pingyi_config()
             update_pages()
+            reload_views = getattr(self, "_reload_config_views", None)
+            if callable(reload_views):
+                reload_views()
             for daily in (getattr(self, "my_daily_window", None),
                           getattr(self, "weekend_daily_window", None)):
                 if daily is not None:
@@ -1819,6 +1842,32 @@ class ToolBoxApp(HalloweenPage, JiuZhuanPage, FeedDogPage, FeatherBagPage,
         from datetime import timezone
         deadline = getattr(self, '_limited_page_deadlines', {}).get(title)
         return deadline is not None and datetime.now(timezone(timedelta(hours=8))).replace(tzinfo=None) > deadline
+
+    def _reload_config_views(self):
+        """配置刷新完成后，重新读取依赖配置表的页面目录（无需重启工具箱）。"""
+        try:
+            if hasattr(self, "main_listbox") and hasattr(self, "var_main_search"):
+                from mainfarm_routes import mainline_levels
+                self._all_main_levels = mainline_levels()
+                self._filter_main_levels()
+        except Exception:
+            pass
+        try:
+            if hasattr(self, "_daily_task_defs"):
+                self._load_daily_task_config()
+        except Exception:
+            pass
+        try:
+            if hasattr(self, "_side_task_defs"):
+                from side_tasks import load_defs
+                load_defs(self)
+        except Exception:
+            pass
+        try:
+            if hasattr(self, "mainline_tree"):
+                self._mainline_reset_display()
+        except Exception:
+            pass
 
     def _build_xianjing_tab(self):
         tab = self._limited_page("仙境危机", padding=10)
@@ -1890,15 +1939,12 @@ class ToolBoxApp(HalloweenPage, JiuZhuanPage, FeedDogPage, FeatherBagPage,
 
     def _event_dungeon_config(self, name, mid):
         spec = self.event_dungeon_specs[name]
-        config_dir = os.path.join(os.path.dirname(os.path.abspath(__file__)), "output_cg1_20260921_1_2")
-        with open(os.path.join(config_dir, "036___Dungeon.xml.json"), encoding="utf-8") as f:
-            dungeons = json.load(f)["RECORD"]
-        with open(os.path.join(config_dir, "002___Activity.xml.json"), encoding="utf-8") as f:
-            activities = json.load(f)["RECORD"]
+        from activity_config import related_rows
+        dungeons = related_rows("Dungeon.xml")
+        activities = related_rows("Activity.xml")
         dungeon = next((x for x in dungeons if int(x.get("id", -1)) == mid), None)
         if spec["reward_route"]:
-            with open(os.path.join(config_dir, "129___PanTaoHelp.xml.json"), encoding="utf-8") as f:
-                help_rows = json.load(f)["RECORD"]
+            help_rows = related_rows("PanTaoHelp.xml")
             help_row = next(x for x in help_rows if int(x["id"]) == 3)
             activity_id = int(help_row["activityId"])
         else:
@@ -3456,8 +3502,8 @@ class ToolBoxApp(HalloweenPage, JiuZhuanPage, FeedDogPage, FeatherBagPage,
 
     def _forest_describe_pet(self, pet):
         if not hasattr(self, "_forest_pet_configs"):
-            with open(os.path.join(CONFIG_DIR, "132___Pet.xml.json"), encoding="utf-8") as file:
-                records = _config_records(json.load(file))
+            from activity_config import related_rows
+            records = related_rows("Pet.xml")
             self._forest_pet_configs = {str(row.get("id")): row for row in records}
         config = self._forest_pet_configs.get(str(pet.get("id"))) or {}
         pet_type = int(config.get("type", -1))
@@ -4306,32 +4352,30 @@ class ToolBoxApp(HalloweenPage, JiuZhuanPage, FeedDogPage, FeatherBagPage,
 
 
     # ========== 日常任务：预读列表、选择接取、已验证路线自动完成 ==========
-    def _build_daily_task_tab(self):
-        tab = ttk.Frame(self.notebook, padding=10)
-        self.notebook.add(tab, text="日常任务")
-        config_dir = os.path.join(os.path.dirname(os.path.abspath(__file__)),
-                                  "output_cg1_20260921_1_2")
+    def _load_daily_task_config(self):
         self._daily_task_defs = {}
         self._daily_task_equity = {}
         self._daily_task_vip_extra = {}
         self._daily_task_load_error = None
         try:
-            with open(os.path.join(config_dir, "210___TaskType.xml.json"), "r", encoding="utf-8") as file:
-                records = json.load(file).get("RECORD", [])
+            from activity_config import related_rows
+            records = related_rows("TaskType.xml")
             for row in records:
                 if isinstance(row, dict) and str(row.get("taskClass")) == "2":
                     self._daily_task_defs[int(row["id"])] = row
-            with open(os.path.join(config_dir, "102___LevelEquity.xml.json"), "r", encoding="utf-8") as file:
-                equity = json.load(file).get("RECORD", [])
+            equity = related_rows("LevelEquity.xml")
             self._daily_task_equity = {int(row["id"]): int(row["dailyTaskNum"])
                                        for row in equity if isinstance(row, dict)}
-            with open(os.path.join(config_dir, "236___VIP.xml.json"), encoding="utf-8") as file:
-                vip_rows = json.load(file).get("RECORD", [])
-            self._daily_task_vip_extra = {int(row["id"]): int(row["dailyTaskNum"])
+            vip_rows = related_rows("VIP.xml")
+            self._daily_task_vip_extra = {int(row["id"]): int(row.get("dailyTaskNum", 0) or 0)
                                           for row in vip_rows if isinstance(row, dict)}
-        except (OSError, ValueError, KeyError) as exc:
+        except (OSError, ValueError, KeyError, RuntimeError) as exc:
             self._daily_task_load_error = str(exc)
 
+    def _build_daily_task_tab(self):
+        tab = ttk.Frame(self.notebook, padding=10)
+        self.notebook.add(tab, text="日常任务")
+        self._load_daily_task_config()
         self._daily_task_snapshot = {}
         self._daily_task_batches = self._daily_task_batches_load()
         left = ttk.LabelFrame(tab, text="当前日常任务列表", padding=8)
@@ -4592,11 +4636,10 @@ class ToolBoxApp(HalloweenPage, JiuZhuanPage, FeedDogPage, FeatherBagPage,
         if not hasattr(self, "_batch_dungeon_name_cache"):
             cache = {}
             try:
-                with open(os.path.join(CONFIG_DIR, "036___Dungeon.xml.json"),
-                          encoding="utf-8") as file:
-                    for row in _config_records(json.load(file)):
-                        if isinstance(row, dict) and row.get("id") is not None:
-                            cache[int(row["id"])] = row.get("name", "")
+                from activity_config import related_rows
+                for row in related_rows("Dungeon.xml"):
+                    if isinstance(row, dict) and row.get("id") is not None:
+                        cache[int(row["id"])] = row.get("name", "")
             except Exception:
                 pass
             self._batch_dungeon_name_cache = cache
@@ -5251,17 +5294,15 @@ class ToolBoxApp(HalloweenPage, JiuZhuanPage, FeedDogPage, FeatherBagPage,
     def _build_side_task_tab(self):
         tab = ttk.Frame(self.notebook, padding=10)
         self.notebook.add(tab, text="支线任务")
-        config_dir = os.path.join(os.path.dirname(os.path.abspath(__file__)),
-                                  "output_cg1_20260921_1_2")
         self._side_task_defs = {}
         self._side_task_load_error = None
         try:
-            with open(os.path.join(config_dir, "210___TaskType.xml.json"), "r", encoding="utf-8") as file:
-                records = json.load(file).get("RECORD", [])
+            from activity_config import related_rows
+            records = related_rows("TaskType.xml")
             for row in records:
                 if isinstance(row, dict) and str(row.get("taskClass")) == "1":
                     self._side_task_defs[int(row["id"])] = row
-        except (OSError, ValueError, KeyError) as exc:
+        except (OSError, ValueError, KeyError, RuntimeError) as exc:
             self._side_task_load_error = str(exc)
 
         self._side_task_snapshot = {}
@@ -5662,8 +5703,9 @@ class ToolBoxApp(HalloweenPage, JiuZhuanPage, FeedDogPage, FeatherBagPage,
         self.main_listbox.pack(side="left", fill="both", expand=True)
         scrollbar.config(command=self.main_listbox.yview)
 
-        # 填充关卡列表
-        self._all_main_levels = MAIN_LEVELS
+        # 填充关卡列表（读取当前配置表 Dungeon.xml 的普通主线关卡）
+        from mainfarm_routes import mainline_levels
+        self._all_main_levels = mainline_levels()
         self._filter_main_levels()
 
         # 右侧：设置
@@ -5682,7 +5724,8 @@ class ToolBoxApp(HalloweenPage, JiuZhuanPage, FeedDogPage, FeatherBagPage,
         self.var_main_delay = tk.DoubleVar(value=1.5)
         ttk.Spinbox(setting_frame, from_=0.2, to=10, increment=0.1, textvariable=self.var_main_delay, width=10).grid(row=1, column=1, pady=5)
 
-        ttk.Label(setting_frame, text="次数按服务器通关记录读取", foreground="gray").grid(row=2, column=0, columnspan=2, sticky="w", pady=5)
+        ttk.Label(setting_frame, text="失败结算(completed=0)：保留掉落，不增加通关计数",
+                  foreground="brown").grid(row=2, column=0, columnspan=2, sticky="w", pady=5)
 
         self.lbl_main_dailycount = ttk.Label(setting_frame, text="当前dailyCount: 未知")
         self.lbl_main_dailycount.grid(row=3, column=0, columnspan=2, sticky="w", pady=5)
@@ -5798,22 +5841,32 @@ class ToolBoxApp(HalloweenPage, JiuZhuanPage, FeedDogPage, FeatherBagPage,
         try:
             self._log("[主线刷取] 正在加载模块及关卡配置...")
             from mainfarm_routes import clear_stage, REWARD_MODES
-            with open(os.path.join(CONFIG_DIR, "150___Prop.xml.json"), encoding="utf-8") as file:
-                names = {str(r["id"]): r.get("name", r["id"]) for r in json.load(file)["RECORD"]}
+            from activity_config import prop_names
+            names = prop_names()
             flow, _, scene = self._connect_and_enter()
             baseline = scene
             slot = self.current_save["index"]
             self.root.after(0, lambda s=scene, i=slot: self._cache_main_dailycount(s, i))
             self._log("[主线刷取] 奖励模式：%s" % next(
                 label for label, value in REWARD_MODES.items() if value == reward_mode))
+            failed_stages = set()
             for i in range(times):
-                stages = [(mid, hidden is not None)] + ([(hidden, False)] if hidden else [])
-                for stage, enter_w in stages:
+                if hidden is None:
+                    stages = [(mid, False, True)]
+                else:
+                    # 隐藏房入口关仍需成功结算解锁隐藏房；隐藏房本身失败结算，不增加通关计数
+                    stages = [(mid, True, False), (hidden, False, True)]
+                for stage, enter_w, fail_settlement in stages:
                     result = clear_stage(flow, scene, stage, enter_w, pick_equips=True,
-                                         reward_mode=reward_mode)
+                                         reward_mode=reward_mode,
+                                         failure_settlement=fail_settlement)
+                    if fail_settlement:
+                        failed_stages.add(stage)
                     for iid, count in result["counts"].items():
                         totals[iid] = totals.get(iid, 0) + count
-                    self._log("[主线刷取] %d/%d 关卡%d已结算，道具：%s" % (i+1, times, stage, result["counts"]))
+                    self._log("[主线刷取] %d/%d 关卡%d已结算%s，道具：%s" % (
+                        i+1, times, stage, "（失败结算）" if fail_settlement else "（通关结算）",
+                        result["counts"]))
                 text = "已成功结算的服务器掉落：\n" + "\n".join("%s (%s): %s" % (names.get(iid, iid), iid, count) for iid, count in sorted(totals.items()))
                 if reward_mode != "all":
                     text = "本轮不领取道具。" + ("经验和灵魂照常结算。" if reward_mode == "exp_spirit" else "经验和灵魂也不领取。")
@@ -5824,6 +5877,26 @@ class ToolBoxApp(HalloweenPage, JiuZhuanPage, FeedDogPage, FeatherBagPage,
             flow = None
             flow, _, after = self._connect_and_enter()
             self.root.after(0, lambda s=after, i=slot: self._cache_main_dailycount(s, i))
+            def history_counts(snapshot):
+                history = (snapshot.get("curRecord") or {}).get("copyHistory")
+                if isinstance(history, dict):
+                    history = list(history.values())
+                if not isinstance(history, list):
+                    return {}
+                return {int(row["id"]): int(row.get("num", 0) or 0)
+                        for row in history if isinstance(row, dict)
+                        and str(row.get("id", "")).isdigit()}
+            if failed_stages:
+                old_history, new_history = history_counts(baseline), history_counts(after)
+                changed_history = {stage: (old_history.get(stage, 0), new_history.get(stage, 0))
+                                   for stage in sorted(failed_stages)
+                                   if old_history.get(stage, 0) != new_history.get(stage, 0)}
+                if changed_history:
+                    raise RuntimeError("失败结算后通关记录意外变化：%s" % changed_history)
+                self._log("[主线刷取核验] 失败结算关卡%s 通关记录未增加（%s）" % (
+                    sorted(failed_stages),
+                    "、".join("%d:%d" % (stage, old_history.get(stage, 0))
+                             for stage in sorted(failed_stages))))
             def inventory_counts(snapshot):
                 counts = {}
                 for bag_name in ("itemsBag", "equipsBag"):
@@ -5884,8 +5957,12 @@ class ToolBoxApp(HalloweenPage, JiuZhuanPage, FeedDogPage, FeatherBagPage,
             self.mainline_tree.heading(column, text=title)
             self.mainline_tree.column(column, width=width, anchor="w")
         self.mainline_tree.pack(side="left", fill="both", expand=True)
-        for mid, name in reversed(MAIN_LEVELS):
-            hidden = MAINLINE_REQUIRED_HIDDEN.get(mid)
+        from mainfarm_routes import mainline_levels, required_hidden_map
+        levels = mainline_levels()
+        hidden_map = required_hidden_map()
+        max_level = max((mid for mid, _ in levels), default=1)
+        for mid, name in reversed(levels):
+            hidden = hidden_map.get(mid)
             state = "待读取" if not hidden else "待读取（隐藏%d）" % hidden
             self.mainline_tree.insert("", "end", iid="mainline-%d" % mid,
                                       values=(mid, name, state))
@@ -5893,11 +5970,11 @@ class ToolBoxApp(HalloweenPage, JiuZhuanPage, FeedDogPage, FeatherBagPage,
         right = ttk.Frame(tab, width=260)
         right.pack(side="right", fill="y")
         right.pack_propagate(False)
-        ttk.Label(right, text="按 1～65 关的实测顺序通关。\n必经隐藏关会自动接在前置关后。",
+        ttk.Label(right, text="按 1～%d 关的配置顺序通关。\n必经隐藏关会自动接在前置关后。" % max_level,
                   justify="left", wraplength=245).pack(anchor="w", pady=(0, 12))
         ttk.Label(right, text="通关到第几关：").pack(anchor="w")
-        self.var_mainline_target = tk.IntVar(value=65)
-        ttk.Spinbox(right, from_=1, to=65, textvariable=self.var_mainline_target,
+        self.var_mainline_target = tk.IntVar(value=max_level)
+        ttk.Spinbox(right, from_=1, to=max_level, textvariable=self.var_mainline_target,
                     width=8).pack(anchor="w", pady=(2, 10))
         self.btn_mainline_check = ttk.Button(right, text="读取当前进度",
                                              command=self._do_mainline_check, state="disabled")
@@ -5933,17 +6010,37 @@ class ToolBoxApp(HalloweenPage, JiuZhuanPage, FeedDogPage, FeatherBagPage,
                 done.add(special)
         return done
 
+    def _mainline_sync_tree(self, levels, hidden_map):
+        expected = ["mainline-%d" % mid for mid, _ in reversed(levels)]
+        existing = list(self.mainline_tree.get_children())
+        if existing == expected:
+            return
+        for iid in existing:
+            self.mainline_tree.delete(iid)
+        for mid, name in reversed(levels):
+            hidden = hidden_map.get(mid)
+            state = "待读取" if not hidden else "待读取（隐藏%d）" % hidden
+            self.mainline_tree.insert("", "end", iid="mainline-%d" % mid,
+                                      values=(mid, name, state))
+
     def _mainline_reset_display(self):
-        for mid, _ in MAIN_LEVELS:
+        from mainfarm_routes import mainline_levels, required_hidden_map
+        levels, hidden_map = mainline_levels(), required_hidden_map()
+        self._mainline_sync_tree(levels, hidden_map)
+        for mid, _ in levels:
             self.mainline_tree.set("mainline-%d" % mid, "state", "待读取")
         self.lbl_mainline_status.config(text="选择存档后读取进度")
 
     def _mainline_display(self, done):
-        normal_count = sum(mid in done for mid in range(1, 66))
-        highest_normal = max((mid for mid in done if 1 <= mid <= 65), default=0)
-        hidden_count = sum(mid in done for mid in MAINLINE_REQUIRED_HIDDEN.values())
-        for mid, _ in MAIN_LEVELS:
-            hidden = MAINLINE_REQUIRED_HIDDEN.get(mid)
+        from mainfarm_routes import mainline_levels, required_hidden_map
+        levels, hidden_map = mainline_levels(), required_hidden_map()
+        self._mainline_sync_tree(levels, hidden_map)
+        valid_ids = {mid for mid, _ in levels}
+        normal_count = sum(mid in done for mid in valid_ids)
+        highest_normal = max((mid for mid in done if mid in valid_ids), default=0)
+        hidden_count = sum(hidden in done for hidden in hidden_map.values())
+        for mid, _ in levels:
+            hidden = hidden_map.get(mid)
             if mid not in done:
                 state = "未通"
             elif hidden and hidden not in done:
@@ -5952,8 +6049,8 @@ class ToolBoxApp(HalloweenPage, JiuZhuanPage, FeedDogPage, FeatherBagPage,
                 state = "已通" if not hidden else "已通 + 隐藏 %d" % hidden
             self.mainline_tree.set("mainline-%d" % mid, "state", state)
         self.lbl_mainline_status.config(
-            text="主线记录到第%d关；普通记录%d/65；Boss记录%d/%d" %
-                 (highest_normal, normal_count, hidden_count, len(MAINLINE_REQUIRED_HIDDEN)))
+            text="主线记录到第%d关；普通记录%d/%d；Boss记录%d/%d" %
+                 (highest_normal, normal_count, len(levels), hidden_count, len(hidden_map)))
 
     def _do_mainline_check(self):
         if not self._ensure_login():
@@ -6015,13 +6112,18 @@ class ToolBoxApp(HalloweenPage, JiuZhuanPage, FeedDogPage, FeatherBagPage,
     def _do_mainline_clear(self):
         if not self._ensure_login():
             return
+        from mainfarm_routes import mainline_levels, required_hidden_map
+        levels = mainline_levels()
+        hidden_map = required_hidden_map()
+        level_ids = sorted(mid for mid, _ in levels)
+        max_level = level_ids[-1] if level_ids else 1
         try:
             target = self.var_mainline_target.get()
         except (tk.TclError, ValueError):
-            messagebox.showwarning("提示", "请输入 1～65 的目标关卡")
+            messagebox.showwarning("提示", "请输入 1～%d 的目标关卡" % max_level)
             return
-        if not 1 <= target <= 65:
-            messagebox.showwarning("提示", "目标关卡必须在 1～65 之间")
+        if target not in level_ids:
+            messagebox.showwarning("提示", "目标关卡必须在已配置主线关卡内（1～%d）" % max_level)
             return
         slot = self.current_save["index"]
         self._log("[主线通关] 已开始，正在连接槽%d…" % slot)
@@ -6050,10 +6152,10 @@ class ToolBoxApp(HalloweenPage, JiuZhuanPage, FeedDogPage, FeatherBagPage,
                         if claim.get("code") != 200:
                             raise RuntimeError("第一关主线任务领奖失败: %s" % claim.get("error", claim.get("code")))
                         self._log("[主线通关] 已领取第一关主线任务奖励")
-                for mid in range(1, target + 1):
+                for mid in [mid for mid in level_ids if mid <= target]:
                     if self._mainline_stop_event.is_set():
                         break
-                    hidden = MAINLINE_REQUIRED_HIDDEN.get(mid)
+                    hidden = hidden_map.get(mid)
                     need_normal = mid not in done
                     need_hidden = hidden is not None and hidden not in done
                     if not need_normal and not need_hidden:
@@ -6086,12 +6188,13 @@ class ToolBoxApp(HalloweenPage, JiuZhuanPage, FeedDogPage, FeatherBagPage,
                 try:
                     verified = self._mainline_history(verify_scene)
                     self.root.after(0, lambda: self._mainline_display(verified))
-                    normal = sum(mid in verified for mid in range(1, target + 1))
-                    required = sum(hidden in verified for mid, hidden in MAINLINE_REQUIRED_HIDDEN.items()
+                    normal = sum(mid in verified for mid in level_ids if mid <= target)
+                    target_count = len([mid for mid in level_ids if mid <= target])
+                    required = sum(hidden in verified for mid, hidden in hidden_map.items()
                                    if mid <= target)
-                    needed = sum(mid <= target for mid in MAINLINE_REQUIRED_HIDDEN)
+                    needed = sum(mid <= target for mid in hidden_map)
                     self._log("[主线通关] 重新登录核对：普通关%d/%d，必经隐藏关%d/%d" %
-                              (normal, target, required, needed))
+                              (normal, target_count, required, needed))
                 finally:
                     verify_flow.disconnect()
             except Exception as exc:
@@ -6323,10 +6426,8 @@ class ToolBoxApp(HalloweenPage, JiuZhuanPage, FeedDogPage, FeatherBagPage,
         totals = {}
         success = 0
         try:
-            names = {}
-            for filename in ("150___Prop.xml.json", "046___Equipment.xml.json"):
-                with open(os.path.join(CONFIG_DIR, filename), encoding="utf-8") as file:
-                    names.update({str(r["id"]): r.get("name", str(r["id"])) for r in json.load(file)["RECORD"]})
+            names = dict(latest_prop_names())
+            names.update(latest_equip_names())
             flow, _, scene = self._connect_and_enter()
             self._log("[噩梦刷取] %s，目标：%s，共%d轮" % (level_name, target[1] if target else "本关BOSS", times))
             for i in range(times):
@@ -6631,18 +6732,9 @@ class ToolBoxApp(HalloweenPage, JiuZhuanPage, FeedDogPage, FeatherBagPage,
                     flow.disconnect()
                     return
 
-                # 加载道具名称
-                prop_map = {}
-                try:
-                    config_dir = os.path.join(os.path.dirname(os.path.abspath(__file__)), "output_cg1_20260921_1_2")
-                    for fname in ("150___Prop.xml.json", "188___Soul.xml.json"):
-                        with open(os.path.join(config_dir, fname), encoding='utf-8') as f:
-                            prop_data = json.load(f)
-                        records = prop_data.get('RECORD', prop_data if isinstance(prop_data, list) else [])
-                        if isinstance(records, dict): records = [records]
-                        for r in records:
-                            if isinstance(r, dict): prop_map[str(r.get('id'))] = r.get('name', '?')
-                except: pass
+                # 加载道具名称（最新配置表）
+                prop_map = dict(latest_prop_names())
+                prop_map.update(latest_table_names('Soul.xml'))
 
                 drop_stats = {}
                 success = 0
@@ -7188,11 +7280,10 @@ class ToolBoxApp(HalloweenPage, JiuZhuanPage, FeedDogPage, FeatherBagPage,
         info_frame.pack(fill="both", expand=True)
         info_text = (
             "隐藏BOSS进入机制:\n"
-            "1. 先通关普通关卡\n"
-            "2. 部分BOSS需在syncDrop时\n"
-            "   带enterW=1才能进入\n"
+            "1. 先通关普通关卡（入口关通关结算用于解锁隐藏房）\n"
+            "2. 部分BOSS需在syncDrop时带enterW=1才能进入\n"
             "3. 然后创建隐藏BOSS关卡\n"
-            "4. 通关隐藏BOSS获取掉落\n"
+            "4. 隐藏BOSS以失败结算获取掉落，不增加通关计数\n"
             "\n"
             "掉落物: 武器宝箱等\n奖励模式沿用主线刷取设置"
         )
@@ -7267,11 +7358,12 @@ class ToolBoxApp(HalloweenPage, JiuZhuanPage, FeedDogPage, FeatherBagPage,
                 success = 0
                 fail = 0
 
-                def clear_copy(mid, enterw=False):
+                def clear_copy(mid, enterw=False, failure_settlement=False):
                     from mainfarm_routes import clear_stage
                     try:
                         result = clear_stage(flow, cur, mid, enterw, pick_equips=True,
-                                             reward_mode=reward_mode)
+                                             reward_mode=reward_mode,
+                                             failure_settlement=failure_settlement)
                     except Exception as error:
                         return None, str(error)
                     for item_id, count in result["counts"].items():
@@ -7291,24 +7383,24 @@ class ToolBoxApp(HalloweenPage, JiuZhuanPage, FeedDogPage, FeatherBagPage,
                                 self._log("  第%d次 普通关同步失败: %s" % (i+1, r.get("error")))
                             time.sleep(delay / 3)
 
-                        # 2. 打隐藏BOSS1
+                        # 2. 打隐藏BOSS1（失败结算，保留掉落且不增加通关计数）
                         if boss1 and config.get("boss1"):
-                            r1, err1 = clear_copy(config["boss1"])
+                            r1, err1 = clear_copy(config["boss1"], failure_settlement=True)
                             if r1 is None:
                                 self._log("  第%d次 %s创建失败: %s" % (i+1, config["boss1_name"], err1))
                             elif r1.get("code") == 200:
-                                self._log("  第%d次 %s 通关成功" % (i+1, config["boss1_name"]))
+                                self._log("  第%d次 %s 已失败结算" % (i+1, config["boss1_name"]))
                             else:
                                 self._log("  第%d次 %s 同步失败: %s" % (i+1, config["boss1_name"], r1.get("error")))
                             time.sleep(delay / 3)
 
                         # 3. 打隐藏BOSS2
                         if boss2 and config.get("boss2"):
-                            r2, err2 = clear_copy(config["boss2"])
+                            r2, err2 = clear_copy(config["boss2"], failure_settlement=True)
                             if r2 is None:
                                 self._log("  第%d次 %s创建失败: %s" % (i+1, config["boss2_name"], err2))
                             elif r2.get("code") == 200:
-                                self._log("  第%d次 %s 通关成功" % (i+1, config["boss2_name"]))
+                                self._log("  第%d次 %s 已失败结算" % (i+1, config["boss2_name"]))
                             else:
                                 self._log("  第%d次 %s 同步失败: %s" % (i+1, config["boss2_name"], r2.get("error")))
 
@@ -7781,22 +7873,8 @@ class ToolBoxApp(HalloweenPage, JiuZhuanPage, FeedDogPage, FeatherBagPage,
                 current_exp = p1.get("experience", 0)
                 property_p1_str = "%d;%d;%d;%d;%d;%d" % (p1.get("hpMax",0), p1.get("mpMax",0), p1.get("atk",0), p1.get("phyDef",0), p1.get("reHP",0), p1.get("reMP",0))
 
-                # 道具名称映射
-                prop_map = {}
-                try:
-                    import json as _json
-                    _bp = os.path.join(os.path.dirname(os.path.abspath(__file__)), "output_cg1_20260921_1_2", "150___Prop.xml.json")
-                    if os.path.exists(_bp):
-                        with open(_bp, 'r', encoding='utf-8') as _f:
-                            _pd = _json.load(_f)
-                        _recs = _pd.get('RECORD', _pd if isinstance(_pd, list) else [])
-                        if isinstance(_recs, dict):
-                            _recs = [_recs]
-                        for _r in _recs:
-                            if isinstance(_r, dict):
-                                prop_map[str(_r.get('id'))] = _r.get('name', '?')
-                except:
-                    pass
+                # 道具名称映射（最新配置表）
+                prop_map = latest_prop_names()
 
                 drop_stats = {}
                 success = 0
@@ -8400,35 +8478,9 @@ class ToolBoxApp(HalloweenPage, JiuZhuanPage, FeedDogPage, FeatherBagPage,
                 current_exp = p1.get("experience", 0)
                 property_p1_str = "%d;%d;%d;%d;%d;%d" % (p1.get("hpMax",0), p1.get("mpMax",0), p1.get("atk",0), p1.get("phyDef",0), p1.get("reHP",0), p1.get("reMP",0))
 
-                # 道具/装备名称映射
-                prop_map = {}
-                equip_map = {}
-                try:
-                    _bp = os.path.join(os.path.dirname(os.path.abspath(__file__)), "output_cg1_20260921_1_2", "150___Prop.xml.json")
-                    if os.path.exists(_bp):
-                        with open(_bp, 'r', encoding='utf-8') as _f:
-                            _pd = json.load(_f)
-                        _recs = _pd.get('RECORD', _pd if isinstance(_pd, list) else [])
-                        if isinstance(_recs, dict):
-                            _recs = [_recs]
-                        for _r in _recs:
-                            if isinstance(_r, dict):
-                                prop_map[str(_r.get('id'))] = _r.get('name', '?')
-                except:
-                    pass
-                try:
-                    _bp = os.path.join(os.path.dirname(os.path.abspath(__file__)), "output_cg1_20260921_1_2", "046___Equipment.xml.json")
-                    if os.path.exists(_bp):
-                        with open(_bp, 'r', encoding='utf-8') as _f:
-                            _pd = json.load(_f)
-                        _recs = _pd.get('RECORD', _pd if isinstance(_pd, list) else [])
-                        if isinstance(_recs, dict):
-                            _recs = [_recs]
-                        for _r in _recs:
-                            if isinstance(_r, dict):
-                                equip_map[str(_r.get('id'))] = _r.get('name', '?')
-                except:
-                    pass
+                # 道具/装备名称映射（最新配置表）
+                prop_map = latest_prop_names()
+                equip_map = latest_equip_names()
 
                 drop_stats = {}
                 success = 0
@@ -8675,34 +8727,8 @@ class ToolBoxApp(HalloweenPage, JiuZhuanPage, FeedDogPage, FeatherBagPage,
                 current_exp = p1.get("experience", 0)
                 property_p1_str = "%d;%d;%d;%d;%d;%d" % (p1.get("hpMax",0), p1.get("mpMax",0), p1.get("atk",0), p1.get("phyDef",0), p1.get("reHP",0), p1.get("reMP",0))
 
-                prop_map = {}
-                equip_map = {}
-                try:
-                    _bp = os.path.join(os.path.dirname(os.path.abspath(__file__)), "output_cg1_20260921_1_2", "150___Prop.xml.json")
-                    if os.path.exists(_bp):
-                        with open(_bp, 'r', encoding='utf-8') as _f:
-                            _pd = json.load(_f)
-                        _recs = _pd.get('RECORD', _pd if isinstance(_pd, list) else [])
-                        if isinstance(_recs, dict):
-                            _recs = [_recs]
-                        for _r in _recs:
-                            if isinstance(_r, dict):
-                                prop_map[str(_r.get('id'))] = _r.get('name', '?')
-                except:
-                    pass
-                try:
-                    _bp = os.path.join(os.path.dirname(os.path.abspath(__file__)), "output_cg1_20260921_1_2", "046___Equipment.xml.json")
-                    if os.path.exists(_bp):
-                        with open(_bp, 'r', encoding='utf-8') as _f:
-                            _pd = json.load(_f)
-                        _recs = _pd.get('RECORD', _pd if isinstance(_pd, list) else [])
-                        if isinstance(_recs, dict):
-                            _recs = [_recs]
-                        for _r in _recs:
-                            if isinstance(_r, dict):
-                                equip_map[str(_r.get('id'))] = _r.get('name', '?')
-                except:
-                    pass
+                prop_map = latest_prop_names()
+                equip_map = latest_equip_names()
 
                 drop_stats = {}
                 success = 0
@@ -8924,8 +8950,8 @@ class ToolBoxApp(HalloweenPage, JiuZhuanPage, FeedDogPage, FeatherBagPage,
             return cached
         info = {"share_ids": [2146], "daily_max": 2}
         try:
-            with open(os.path.join(CONFIG_DIR, "036___Dungeon.xml.json"), encoding="utf-8") as file:
-                rows = json.load(file).get("RECORD", [])
+            from activity_config import related_rows
+            rows = related_rows("Dungeon.xml")
             row = next((r for r in rows if isinstance(r, dict) and str(r.get("id")) == "2146"), None)
             if row:
                 share = str(row.get("shareDungeonID") or "").replace(";", ",")
@@ -8975,18 +9001,8 @@ class ToolBoxApp(HalloweenPage, JiuZhuanPage, FeedDogPage, FeatherBagPage,
                 self._log("[太古秘境] 道具背包剩余不足5格，已停止，请先清理背包")
                 flow.disconnect()
                 return
-            prop_map = {}
-            try:
-                config_dir = os.path.join(os.path.dirname(os.path.abspath(__file__)), "output_cg1_20260921_1_2")
-                # 150=道具  137=属性/专属晶核（petCrystal 分组用）
-                for fname in ("150___Prop.xml.json", "137___PetCrystal.xml.json"):
-                    with open(os.path.join(config_dir, fname), encoding='utf-8') as f:
-                        prop_data = json.load(f)
-                    records = prop_data.get('RECORD', prop_data if isinstance(prop_data, list) else [])
-                    if isinstance(records, dict): records = [records]
-                    for r in records:
-                        if isinstance(r, dict): prop_map[str(r.get('id'))] = r.get('name', '?')
-            except: pass
+            prop_map = dict(latest_prop_names())
+            prop_map.update(latest_table_names('PetCrystal.xml'))
             drop_stats = {}
             success = 0
             fail = 0
@@ -9179,12 +9195,8 @@ class ToolBoxApp(HalloweenPage, JiuZhuanPage, FeedDogPage, FeatherBagPage,
         # 从配置文件读取可重置项
         self.timeboat_items = []
         try:
-            config_dir = os.path.join(os.path.dirname(os.path.abspath(__file__)), "output_cg1_20260921_1_2")
-            with open(os.path.join(config_dir, "221___TimeRepeat.xml.json"), encoding='utf-8') as f:
-                tr_data = json.load(f)
-            records = tr_data.get('RECORD', [])
-            if isinstance(records, dict):
-                records = [records]
+            from activity_config import related_rows
+            records = related_rows("TimeRepeat.xml")
             for r in records:
                 if isinstance(r, dict):
                     rid = int(r.get('id', 0))
@@ -9378,7 +9390,6 @@ class ToolBoxApp(HalloweenPage, JiuZhuanPage, FeedDogPage, FeatherBagPage,
             self.root.after(0, self._fulushou_mark_done)
 
     def _build_wanted_panel(self, parent):
-        config_dir = os.path.join(os.path.dirname(os.path.abspath(__file__)), "output_cg1_20260921_1_2")
         self.wanted_task_defs = {}
         self.shenyu_wanted_defs = {}
         self.wanted_base_limit = None
@@ -9386,27 +9397,26 @@ class ToolBoxApp(HalloweenPage, JiuZhuanPage, FeedDogPage, FeatherBagPage,
         self._wanted_vip_extra = {}
         self._shenyu_vip_extra = {}
         try:
-            with open(os.path.join(config_dir, "026___Common.xml.json"), encoding="utf-8") as f:
-                self.wanted_base_limit = int(json.load(f)["RECORD"]["wantedDayNum"])
-            with open(os.path.join(config_dir, "175___ShenyuWanted.xml.json"), encoding="utf-8") as f:
-                self.shenyu_week_limit = int(json.load(f)["RECORD"]["weekNum"])
-            with open(os.path.join(config_dir, "236___Vip.xml.json"), encoding="utf-8") as f:
-                vip_rows = [row for row in json.load(f)["RECORD"] if isinstance(row, dict)]
+            from activity_config import prop_names as latest_prop_names, related_rows
+            common_rows = related_rows("Common.xml")
+            common_row = common_rows[0] if isinstance(common_rows, list) and common_rows else (common_rows if isinstance(common_rows, dict) else {})
+            self.wanted_base_limit = int(common_row.get("wantedDayNum", 0) or 0)
+            shenyu_wanted = related_rows("ShenyuWanted.xml")
+            if isinstance(shenyu_wanted, dict):
+                shenyu_wanted = [shenyu_wanted]
+            self.shenyu_week_limit = int(next(row for row in shenyu_wanted
+                                              if str(row.get("id", "1")) == "1").get("weekNum", 0))
+            vip_rows = [row for row in related_rows("VIP.xml") if isinstance(row, dict)]
             self._wanted_vip_extra = {int(row["id"]): int(row.get("wantedDayNum", 0) or 0)
                                       for row in vip_rows}
             self._shenyu_vip_extra = {int(row["id"]): int(row.get("ShenyuWanted", 0) or 0)
                                       for row in vip_rows}
-            with open(os.path.join(config_dir, "210___TaskType.xml.json"), encoding="utf-8") as f:
-                task_rows = json.load(f)["RECORD"]
-            with open(os.path.join(config_dir, "036___Dungeon.xml.json"), encoding="utf-8") as f:
-                dungeon_rows = json.load(f)["RECORD"]
-            with open(os.path.join(config_dir, "164___Reward.xml.json"), encoding="utf-8") as f:
-                reward_rows = json.load(f)["RECORD"]
-            with open(os.path.join(config_dir, "150___Prop.xml.json"), encoding="utf-8") as f:
-                prop_rows = json.load(f)["RECORD"]
+            task_rows = related_rows("TaskType.xml")
+            dungeon_rows = related_rows("Dungeon.xml")
+            reward_rows = related_rows("Reward.xml")
             dungeons = {int(d["id"]): d for d in dungeon_rows}
             rewards = {int(r["id"]): r for r in reward_rows}
-            prop_names = {str(r["id"]): r.get("name", str(r["id"])) for r in prop_rows}
+            prop_names = latest_prop_names()
             for task in task_rows:
                 if int(task.get("taskClass", -1)) == 4:
                     tid = int(task["id"])
@@ -9570,10 +9580,8 @@ class ToolBoxApp(HalloweenPage, JiuZhuanPage, FeedDogPage, FeatherBagPage,
         """读取刷新表：id=小时（24→0点），值 3=挑战化蛇，5=捉拿大盗，1=无特殊。"""
         self.weather_schedule = {}
         try:
-            path = os.path.join(os.path.dirname(os.path.abspath(__file__)),
-                                "output_cg1_20260921_1_2", "240___WantedWeather.xml.json")
-            with open(path, encoding="utf-8") as f:
-                rows = json.load(f)["RECORD"]
+            from activity_config import related_rows
+            rows = related_rows("WantedWeather.xml")
             days = ("monday", "tuesday", "wednesday", "thursday", "friday",
                     "saturday", "sunday")
             for record in rows:
@@ -9893,11 +9901,13 @@ class ToolBoxApp(HalloweenPage, JiuZhuanPage, FeedDogPage, FeatherBagPage,
             if not info.get('supported'): raise RuntimeError('任务或分支配置不支持')
             stages = info['stages']
             points_before = {key: scene['user'][key] for key in ('gem', 'usedGem')}
-            config_dir = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'output_cg1_20260921_1_2')
-            with open(os.path.join(config_dir, '175___ShenyuWanted.xml.json'), encoding='utf-8') as file:
-                base_limit = int(json.load(file)['RECORD']['weekNum'])
-            with open(os.path.join(config_dir, '236___Vip.xml.json'), encoding='utf-8') as file:
-                vip_rows = json.load(file)['RECORD']
+            from activity_config import related_rows
+            shenyu_wanted = related_rows('ShenyuWanted.xml')
+            if isinstance(shenyu_wanted, dict):
+                shenyu_wanted = [shenyu_wanted]
+            base_limit = int(next(row for row in shenyu_wanted
+                                  if str(row.get('id', '1')) == '1').get('weekNum', 0))
+            vip_rows = related_rows('VIP.xml')
             vip = int(scene['user']['vipLevel'])
             vip_config = next(row for row in vip_rows if int(row['id']) == vip)
             quota = base_limit + int(vip_config['ShenyuWanted'])
@@ -10302,26 +10312,36 @@ class ToolBoxApp(HalloweenPage, JiuZhuanPage, FeedDogPage, FeatherBagPage,
                 if not quota:
                     self._log("[悬赏] 无法确定今日上限，停止打满")
                     break
-                if used >= quota:
-                    self._log("[悬赏] 今日已打满：%d/%d（基础 %d + VIP%d 加成 %d）"
-                              % (used, quota, base, vip, quota - base))
-                    break
-                doubles = [str(x) for x in (double_reward if isinstance(double_reward, list)
-                                            else ([double_reward] if double_reward is not None else []))]
+                doubles = {str(x) for x in (double_reward if isinstance(double_reward, list)
+                                             else ([double_reward] if double_reward is not None else []))}
+                # 先完成已接取的任务：已计入已用次数，不再占新次数
                 tid = next((t for t, task in active.items()
                             if self.wanted_task_defs.get(t, {}).get("supported")
                             and int(task.get("taskState", 0)) in (0, 1)), None)
                 cost = 0
                 if tid is None:
-                    tid = next((t for t in ids if t not in active and t not in completed
-                                and self.wanted_task_defs.get(t, {}).get("supported")), None)
-                    if tid is None:
+                    if used >= quota:
+                        self._log("[悬赏] 今日已打满：%d/%d（基础 %d + VIP%d 加成 %d）"
+                                  % (used, quota, base, vip, quota - base))
+                        break
+                    remaining = quota - used
+                    candidates = [t for t in ids if t not in active and t not in completed
+                                  and self.wanted_task_defs.get(t, {}).get("supported")]
+                    if not candidates:
                         self._log("[悬赏] 榜单没有可接的已确认任务，停止打满")
                         break
-                    cost = 2 if str(tid) in doubles else 1
-                    if used + cost > quota:
-                        self._log("[悬赏] 剩余 %d 次不够接双倍任务（占 %d 次），停止打满"
-                                  % (quota - used, cost))
+                    double_candidates = [t for t in candidates if str(t) in doubles]
+                    single_candidates = [t for t in candidates if str(t) not in doubles]
+                    # 优先双倍任务（占2次），余数用非双倍任务补齐，避免奇数上限卡在4/5
+                    if remaining >= 2 and double_candidates:
+                        tid = double_candidates[0]
+                        cost = 2
+                    elif single_candidates:
+                        tid = single_candidates[0]
+                        cost = 1
+                    else:
+                        self._log("[悬赏] 剩余 %d 次不够接双倍任务（占 2 次），且榜单无单次任务，停止打满"
+                                  % remaining)
                         break
                 info = self.wanted_task_defs[tid]
                 self._log("[悬赏] 第%d轮：任务%d%s（已用 %d/%d）"
@@ -10695,17 +10715,8 @@ class ToolBoxApp(HalloweenPage, JiuZhuanPage, FeedDogPage, FeatherBagPage,
             exp = p1.get('experience', 0)
             self._log("[螺旋地狱] 角色: %s Lv.%s" % (p1.get('kindName', '?'), p1.get('level', '?')))
 
-            # 加载道具名称
-            prop_map = {}
-            try:
-                config_dir = os.path.join(os.path.dirname(os.path.abspath(__file__)), "output_cg1_20260921_1_2")
-                with open(os.path.join(config_dir, "150___Prop.xml.json"), encoding='utf-8') as f:
-                    prop_data = json.load(f)
-                records = prop_data.get('RECORD', prop_data if isinstance(prop_data, list) else [])
-                if isinstance(records, dict): records = [records]
-                for r in records:
-                    if isinstance(r, dict): prop_map[str(r.get('id'))] = r.get('name', '?')
-            except: pass
+            # 加载道具名称（最新配置表）
+            prop_map = latest_prop_names()
 
             drop_stats = {}
             success = 0
@@ -10967,16 +10978,7 @@ class ToolBoxApp(HalloweenPage, JiuZhuanPage, FeedDogPage, FeatherBagPage,
                 p1.get('phyDef',0), p1.get('reHP',0), p1.get('reMP',0))
             self._log("[罗汉堂] 角色: %s Lv.%s" % (p1.get('kindName', '?'), p1.get('level', '?')))
 
-            prop_map = {}
-            try:
-                config_dir = os.path.join(os.path.dirname(os.path.abspath(__file__)), "output_cg1_20260921_1_2")
-                with open(os.path.join(config_dir, "150___Prop.xml.json"), encoding='utf-8') as f:
-                    prop_data = json.load(f)
-                records = prop_data.get('RECORD', prop_data if isinstance(prop_data, list) else [])
-                if isinstance(records, dict): records = [records]
-                for r in records:
-                    if isinstance(r, dict): prop_map[str(r.get('id'))] = r.get('name', '?')
-            except: pass
+            prop_map = latest_prop_names()
 
             drop_stats = {}
             success = 0

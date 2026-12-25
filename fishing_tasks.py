@@ -1,12 +1,9 @@
 """深海垂钓六任务：正常完整结算、逐项重读状态，不重试不明交易。"""
-import json
-from pathlib import Path
 import time
 
 import activity_config
 from fishing_activity import bag, points, claim_ready
 
-BASE = Path(__file__).resolve().parent / 'output_cg1_20260921_1_2'
 NAMES = {9001: '主题挑战', 9002: '悬赏任务', 9003: '材料采集',
          9004: '冰封层', 9005: '宠物副本（万灵馆）', 9006: '竞技场'}
 
@@ -16,7 +13,10 @@ class Unavailable(RuntimeError):
 
 
 def definitions(name):
-    return json.loads((BASE / name).read_text(encoding='utf-8-sig'))['RECORD']
+    from activity_config import related_rows
+    table = {'210___TaskType.xml.json': 'TaskType.xml',
+             '025___Collect.xml.json': 'Collect.xml'}.get(name, name)
+    return related_rows(table)
 
 
 def task_states(entry, scene):

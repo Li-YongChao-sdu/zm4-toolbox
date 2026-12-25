@@ -1,19 +1,12 @@
 """联盟药园：读取土地、消耗现有种子种植、仙露浇水、成熟收获。"""
-import json
-from pathlib import Path
 import threading
 import time
 import math
 
 
 def prop_config():
-    root = Path(__file__).resolve().parent
-    # Use the bundled, readable configuration; prefer newer extracted entries.
-    result = {}
-    for folder in ('output_cg1_20260921_1_2', 'config_review_20261012_2/decoded'):
-        for path in (root / folder).glob('*___Prop.xml.json'):
-            for row in json.loads(path.read_text(encoding='utf-8-sig'))['RECORD']:
-                result[int(row['id'])] = row
+    from activity_config import related_rows
+    result = {int(row['id']): row for row in related_rows('Prop.xml')}
     if not result:
         raise RuntimeError('缺少Prop配置，无法识别种子与仙露消耗')
     return result

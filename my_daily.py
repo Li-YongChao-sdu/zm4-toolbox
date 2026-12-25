@@ -33,10 +33,48 @@ PAGE_TASK_FILTERS = {
 }
 
 SCHEDULE_FILENAME = "my_daily_schedule.json"
+PROFILE_STATE_FILENAME = "my_daily_profile.json"
+PROFILE_NAMES = ("大号", "小号")
 
 
 def schedule_path(favorites_path):
     return Path(favorites_path).with_name(SCHEDULE_FILENAME)
+
+
+def profile_state_path(favorites_path):
+    return Path(favorites_path).with_name(PROFILE_STATE_FILENAME)
+
+
+def profile_variant_path(path, profile_name):
+    """按配置档取文件路径：大号沿用原文件，小号使用 *_xiaohao 独立文件。"""
+    base = Path(path)
+    if profile_name == PROFILE_NAMES[0]:
+        return base
+    if profile_name == "小号":
+        return base.with_name(base.stem + "_xiaohao" + base.suffix)
+    raise ValueError("未知配置档：%s" % profile_name)
+
+
+def daily_profile_path(favorites_path, profile_name):
+    """配置档文件路径：大号沿用现有 my_daily_favorites.json，小号使用独立文件。"""
+    return profile_variant_path(favorites_path, profile_name)
+
+
+def load_active_profile(favorites_path):
+    try:
+        data = json.loads(profile_state_path(favorites_path).read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return PROFILE_NAMES[0]
+    name = data.get("profile") if isinstance(data, dict) else None
+    return name if name in PROFILE_NAMES else PROFILE_NAMES[0]
+
+
+def save_active_profile(favorites_path, profile_name):
+    path = profile_state_path(favorites_path)
+    temporary = path.with_suffix(".tmp")
+    temporary.write_text(json.dumps({"profile": profile_name}, ensure_ascii=False, indent=2),
+                         encoding="utf-8")
+    temporary.replace(path)
 
 
 def load_schedule(path):
@@ -360,10 +398,18 @@ def discover_tree(app, quick_tasks):
 class MyDailyWindow:
     TITLE = "我的日常"
 
-    def __init__(self, app, tasks, path):
+    def __init__(self, app, tasks, path, enable_profiles=False):
         self.app = app
         self.tasks = tuple(tasks)
-        self.path = Path(path)
+        self.base_path = Path(path)
+        self.profiles_enabled = bool(enable_profiles)
+        if self.profiles_enabled:
+            self.profile_name = load_active_profile(self.base_path)
+            self.path = daily_profile_path(self.base_path, self.profile_name)
+        else:
+            self.profile_name = None
+            self.path = self.base_path
+        self.var_profile = None
         self.nodes = self.catalog_nodes()
         self.entries = {entry.key: entry for node in walk_nodes(self.nodes)
                         for entry in node["entries"]}
@@ -439,6 +485,66 @@ class MyDailyWindow:
         except tk.TclError:
             return False
 
+    def _title_text(self):
+        if self.profiles_enabled and self.profile_name:
+            return "%s（%s） · 造梦西游4 活动工具箱" % (self.TITLE, self.profile_name)
+        return self.TITLE + " · 造梦西游4 活动工具箱"
+
+    def _update_title(self):
+        if self._alive():
+            self.window.title(self._title_text())
+
+    def _on_profile_selected(self, event=None):
+        if not self.profiles_enabled or self.var_profile is None:
+            return
+        name = self.var_profile.get()
+        if name == self.profile_name:
+            return
+        if name not in PROFILE_NAMES:
+            self.var_profile.set(self.profile_name)
+            return
+        if self._auto_running or self._busy():
+            self.var_profile.set(self.profile_name)
+            return
+        self.switch_profile(name)
+
+    def apply_profile_switch(self, name):
+        """仅重载本窗口的配置档数据；页面参数的保存/恢复由 app._on_daily_profile_switch 负责。"""
+        if not self.profiles_enabled or name not in PROFILE_NAMES:
+            raise ValueError("未知配置档：%s" % name)
+        self.profile_name = name
+        self.path = daily_profile_path(self.base_path, name)
+        self.favorites, checked = load_favorites(self.path, self.entries)
+        self._place_priority_front(self.favorites)
+        self._place_claim_after_dungeons(self.favorites)
+        for key, variable in self.check_vars.items():
+            variable.set(key in checked)
+        if self.var_profile is not None:
+            self.var_profile.set(name)
+        self._update_title()
+        self.render()
+
+    def switch_profile(self, name):
+        if not self.profiles_enabled or name not in PROFILE_NAMES:
+            raise ValueError("未知配置档：%s" % name)
+        if name == self.profile_name:
+            return
+        old_name = self.profile_name
+        switch_handler = getattr(self.app, "_on_daily_profile_switch", None)
+        if callable(switch_handler):
+            switch_handler(old_name, name)
+        else:
+            try:
+                save_active_profile(self.base_path, name)
+            except OSError as exc:
+                messagebox.showerror("保存配置档失败", str(exc), parent=self.window)
+        if self.profile_name != name:
+            self.apply_profile_switch(name)
+        try:
+            self.app._log("[我的日常] 已切换配置档：%s（%s）" % (name, self.path.name))
+        except Exception:
+            pass
+
     def open(self):
         if self._alive():
             self.render()
@@ -448,7 +554,7 @@ class MyDailyWindow:
             return
         window = tk.Toplevel(self.app.root)
         self.window = window
-        window.title(self.TITLE + " · 造梦西游4 活动工具箱")
+        self._update_title()
         window.geometry("860x600")
         window.minsize(660, 420)
         window.protocol("WM_DELETE_WINDOW", window.destroy)
@@ -456,6 +562,13 @@ class MyDailyWindow:
         ttk.Label(window, textvariable=self.status, wraplength=820).pack(anchor="w", padx=12, pady=8)
         bar = ttk.Frame(window)
         bar.pack(fill="x", padx=10)
+        if self.profiles_enabled:
+            ttk.Label(bar, text="配置档：").pack(side="left", padx=(4, 0))
+            self.var_profile = tk.StringVar(master=window, value=self.profile_name)
+            profile_box = ttk.Combobox(bar, textvariable=self.var_profile, values=PROFILE_NAMES,
+                                       state="readonly", width=7)
+            profile_box.pack(side="left", padx=4)
+            profile_box.bind("<<ComboboxSelected>>", self._on_profile_selected)
         ttk.Button(bar, text="管理收藏任务", command=self.manage).pack(side="left", padx=4)
         self.btn_start = ttk.Button(bar, text="执行本窗口所选", command=self.start_selected)
         self.btn_start.pack(side="left", padx=4)

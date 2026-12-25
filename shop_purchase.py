@@ -1,12 +1,9 @@
 """通用商店购买：手动调用 scene.itemHandler.generalShop。"""
 import json
 import threading
-from pathlib import Path
 
 import tkinter as tk
 from tkinter import ttk, messagebox
-
-CONFIG_PATH = Path(__file__).parent / 'output_cg1_20260921_1_2' / '178___Shop.xml.json'
 
 PRICE_FIELDS = (
     ('consumeSpirit', '灵魂'),
@@ -19,6 +16,8 @@ PRICE_FIELDS = (
     ('beiKe', '贝壳'),
     ('bonusPoints', '积分'),
     ('plantPoints', '种植积分'),
+    ('needDevote', '联盟贡献'),
+    ('baoQuan', '宝券'),
 )
 
 # 名称、商品ID、generalShop 需要的 type（留空表示不传）、预设数量
@@ -33,8 +32,8 @@ PRESETS = (
 
 
 def load_goods():
-    data = json.loads(CONFIG_PATH.read_text(encoding='utf-8'))['RECORD']
-    return {str(row['id']): row for row in data}
+    from activity_config import related_rows
+    return {str(row['id']): row for row in related_rows('Shop.xml')}
 
 
 def _int(value, default=-1):
@@ -102,7 +101,7 @@ def build_tab(app):
     app.daily_notebook.add(tab, text='商店购买')
     ttk.Label(tab, text='通用商店购买（手动，不纳入一键日常）',
               font=('Microsoft YaHei', 12, 'bold')).pack(anchor='w', pady=6)
-    ttk.Label(tab, text='路由：scene.itemHandler.generalShop；商品ID与价格来自 178___Shop.xml。'
+    ttk.Label(tab, text='路由：scene.itemHandler.generalShop；商品ID与价格来自最新配置表 Shop.xml。'
                         '先在下方输入商品ID查询，确认名称和价格后再购买。',
               wraplength=680).pack(anchor='w', pady=4)
 

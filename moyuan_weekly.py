@@ -102,6 +102,13 @@ def check_room(scene, rewards):
 
 @lru_cache(maxsize=1)
 def item_names():
+    try:
+        from activity_config import prop_names
+        names = prop_names()
+        if names:
+            return names
+    except Exception:
+        pass
     names = {}
     folder = BASE / 'output_cg1_20260921_1_2'
     for path in folder.glob('*___Prop.xml.json'):

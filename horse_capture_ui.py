@@ -31,7 +31,8 @@ def meets_qualifications(horse, minimums):
     return all(field in horse and int(horse[field]) >= threshold for field, threshold in minimums.items())
 
 def build_capture_tab(app):
-    configs = json.loads((Path(__file__).resolve().parent / "output_cg1_20260921_1_2" / "086___Horse.xml.json").read_text(encoding="utf-8"))["RECORD"]
+    from activity_config import related_rows
+    configs = related_rows('Horse.xml')
     configs = {int(row["id"]): row for row in configs}
     tab = ttk.Frame(app.mainfarm_notebook, padding=10)
     app.mainfarm_notebook.add(tab, text="隐藏关抓坐骑")

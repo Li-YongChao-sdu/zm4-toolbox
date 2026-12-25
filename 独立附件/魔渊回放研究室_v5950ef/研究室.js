@@ -109,6 +109,80 @@
    sourceAssessment:sourceAssessment||{mode:'direct_operation_replay',runtimeValidated:false},
    sample:{name:name||r.reportId||'操作回放',reportId:r.reportId,seed:r.sceneInfo.randomSeed,charID,heart,endFrame:r.frames.at(-1).currFrame,keyboard,schedule,events}};
  }
+ function liveSampleSignature(sample){return JSON.stringify([sample.keyboard,sample.schedule])}
+ function operationSignature(response){
+  const r=response.report,p=r.sceneInfo.playerInfos[0].p1,heart=Number(p.professionType);
+  const keyboard=Object.fromEntries((p[heart===2?'keyBoardTwo':'keyBoard']||[]).map(k=>[String(k.keyCode),Number(k.ac)]));
+  const schedule={};for(const f of r.frames)for(const op of f.playerOper||[])for(const key of op.keys){(schedule[String(f.currFrame)]??=[]).push({key:Number(key)})}
+  return liveSampleSignature({keyboard,schedule});
+ }
+ function randomInt(min,max){return min+Math.floor(Math.random()*(max-min+1))}
+ function jitterLiveSample(live,jitterFrames,variantIndex,attempt){
+  const base=live.sample,frames=Object.keys(base.schedule).map(Number).sort((a,b)=>a-b);need(frames.length,'操作帧为空');
+  const tail=Math.max(0,Number(base.endFrame)-frames[frames.length-1]);
+  const schedule={};let prev=-1;
+  for(const f of frames){
+   let nf=Math.max(0,f+randomInt(-jitterFrames,jitterFrames));
+   if(nf<prev)nf=prev;
+   (schedule[String(nf)]??=[]).push(...base.schedule[String(f)].map(ev=>({key:Number(ev.key)})));
+   prev=nf;
+  }
+  return {...base,name:base.name+' [抖动'+variantIndex+']',reportId:base.reportId+'_jit'+variantIndex,
+   sourceReportId:base.reportId,sourceName:base.name,endFrame:Math.max(...Object.keys(schedule).map(Number))+tail,
+   schedule,jitter:{frames:jitterFrames,variant:variantIndex,attempt:attempt||0,sourceReportId:base.reportId}};
+ }
+ function makeJitterVariants(liveBases,jitterFrames,perSource){
+  const signatures=new Set(liveBases.map(x=>liveSampleSignature(x.sample))),out=[];
+  for(const live of liveBases){
+   let made=0;
+   for(let attempt=0;attempt<200&&made<perSource;attempt++){
+    const cand=jitterLiveSample(live,jitterFrames,made+1,attempt),sig=liveSampleSignature(cand);
+    if(signatures.has(sig))continue;
+    signatures.add(sig);out.push(cand);made++;
+   }
+   need(made===perSource,'操作帧过少或抖动幅度不足，无法为「'+live.sample.name+'」生成'+perSource+'个不同变体（已生成'+made+'个）');
+  }
+  return out;
+ }
+ const DUMMY_KEYS=[250,251,252,253,254,255];
+ function insertDummyKeys(live,dummyCount,variantIndex,attempt){
+  const base=live.sample,avail=DUMMY_KEYS.filter(k=>!Object.prototype.hasOwnProperty.call(base.keyboard||{},String(k)));
+  need(avail.length,'缺少可用的未绑定无效键码');
+  const schedule=JSON.parse(JSON.stringify(base.schedule)),endFrame=Number(base.endFrame),inserted=[];
+  need(Number.isInteger(endFrame)&&endFrame>=0,'结束帧异常');
+  for(let i=0;i<dummyCount;i++){
+   const frame=randomInt(0,endFrame),code=avail[randomInt(0,avail.length-1)];
+   (schedule[String(frame)]??=[]).push({key:code},{key:code+300});
+   inserted.push({frame,key:code});
+  }
+  return {...base,name:base.name+' [无效键'+variantIndex+']',reportId:base.reportId+'_dum'+variantIndex,
+   sourceReportId:base.reportId,sourceName:base.name,endFrame,schedule,events:Number(base.events)+dummyCount*2,
+   dummyKeys:{count:dummyCount,variant:variantIndex,attempt:attempt||0,sourceReportId:base.reportId,keys:DUMMY_KEYS.slice(),inserted}};
+ }
+ function makeDummyVariants(liveBases,dummyCount,perSource){
+  const signatures=new Set(liveBases.map(x=>liveSampleSignature(x.sample))),out=[];
+  for(const live of liveBases){
+   let made=0;
+   for(let attempt=0;attempt<300&&made<perSource;attempt++){
+    const cand=insertDummyKeys(live,dummyCount,made+1,attempt),sig=liveSampleSignature(cand);
+    if(signatures.has(sig))continue;
+    signatures.add(sig);out.push(cand);made++;
+   }
+   need(made===perSource,'无法为「'+live.sample.name+'」生成'+perSource+'个不同的无效按键变体（已生成'+made+'个）');
+  }
+  return out;
+ }
+ function dedupeCandidateRows(rows,exclude){
+  if(!exclude)return {rows,skipped:0};
+  const seen=new Set(),kept=[];let skipped=0;
+  for(const e of rows){const sig=e.operationSignature||operationSignature(e.response);if(seen.has(sig)){skipped++;continue}seen.add(sig);kept.push(e)}
+  return {rows:kept,skipped};
+ }
+ function markDuplicate(sample,row){
+  if(!row?.cloneOf)return;
+  const name=row.cloneOf.metadata.name||row.cloneOf.response.report.sceneInfo.playerInfos[0].name||row.cloneOf.response.report.reportId;
+  sample.duplicateOf={name,reportId:row.cloneOf.response.report.reportId};
+ }
  function liveRoleMatches(p){
   if(!ownTemplate)return true;
   const own=ownTemplate.p1;
@@ -127,18 +201,54 @@
   const e=firstSelectedCandidate();need(e,'请先导入批量录像包并选择候选');
   const p=e.response.report.sceneInfo.playerInfos[0].p1;need(liveRoleMatches(p),'选中录像与自身快照角色/心法不一致');
   const name=e.metadata.name||e.response.report.sceneInfo.playerInfos[0].name;
-  const live=buildLiveInput(e.response,name);download(live,'zm4_live_input_'+live.sample.seed+'.json');
-  say('已导出该玩家操作的实战JSON。它不包含对方属性，实战时使用你自身实时属性与服务器本局种子，只套用对方按键时序；需同角色、同心法。游戏主城点“导入回放/实战JSON”，再点“实战：持续预备/取消”并手动进入第九层。');
+  const live=buildLiveInput(e.response,name);markDuplicate(live.sample,e);download(live,'zm4_live_input_'+live.sample.seed+'.json');
+  const cloneName=e.cloneOf&&(e.cloneOf.metadata.name||e.cloneOf.response.report.sceneInfo.playerInfos[0].name||e.cloneOf.response.report.reportId);
+  say('已导出该玩家操作的实战JSON。它不包含对方属性，实战时使用你自身实时属性与服务器本局种子，只套用对方按键时序；需同角色、同心法。游戏主城点“导入回放/实战JSON”，再点“实战：持续预备/取消”并手动进入第九层。'+(e.cloneOf?' 注意：该候选与「'+cloneName+'」操作签名完全相同，已在JSON中标记duplicateOf。':''));
  });
  $('exportLiveMulti').onclick=guarded(()=>{
-  const rows=selectedCandidates();need(rows.length>=2,'请先在候选列表中按住 Ctrl 或 Shift 至少选择 2 种打法');
-  const lives=rows.map(e=>buildLiveInput(e.response,e.metadata.name||e.response.report.sceneInfo.playerInfos[0].name));
+  const selected=selectedCandidates();need(selected.length>=2,'请先在候选列表中按住 Ctrl 或 Shift 至少选择 2 种打法');
+  const d=dedupeCandidateRows(selected,$('excludeClones').checked);need(d.rows.length>=1,'排除同操作复刻后没有可导出的打法');
+  const lives=d.rows.map(e=>{const live=buildLiveInput(e.response,e.metadata.name||e.response.report.sceneInfo.playerInfos[0].name);markDuplicate(live.sample,e);return live});
   const first=lives[0].sample;need(lives.every(x=>x.sample.charID===first.charID&&x.sample.heart===first.heart),'所选打法必须是同一角色、同一心法');
-  need(liveRoleMatches(rows[0].response.report.sceneInfo.playerInfos[0].p1),'选中录像与自身快照角色/心法不一致');
+  need(liveRoleMatches(d.rows[0].response.report.sceneInfo.playerInfos[0].p1),'选中录像与自身快照角色/心法不一致');
   download({format:'zm4-live-input-bundle-v1',clientVersion:5950,copyId:300109,forceSeed:false,
-   sourceAssessment:{mode:'direct_operation_replay_bundle',runtimeValidated:false,count:lives.length},
+   sourceAssessment:{mode:'direct_operation_replay_bundle',runtimeValidated:false,count:lives.length,excludedClones:d.skipped},
    samples:lives.map(x=>x.sample)},'zm4_live_input_bundle_'+lives.length+'.json');
-  say('已导出'+lives.length+'种打法的实战JSON。游戏主城导入后，每次开局会在这'+lives.length+'种操作里随机抽取一种；需同角色、同心法。');
+  say('已导出'+lives.length+'种打法的实战JSON'+(d.skipped?`（已排除${d.skipped}份同操作复刻）`:'')+'。游戏主城导入后，每次开局会在这'+lives.length+'种操作里随机抽取一种；需同角色、同心法。');
+ });
+ $('exportLiveJitter').onclick=guarded(()=>{
+  const selected=selectedCandidates();need(selected.length>=1,'请先在候选列表中按住 Ctrl 或 Shift 选择至少1个打法');
+  const jRaw=$('jitterFrames').value.trim(),cRaw=$('jitterCount').value.trim(),jitterFrames=Number(jRaw),perSource=Number(cRaw);
+  need(jRaw!==''&&Number.isInteger(jitterFrames)&&jitterFrames>=1&&jitterFrames<=10,'抖动幅度须为1—10的整数帧');
+  need(cRaw!==''&&Number.isInteger(perSource)&&perSource>=1&&perSource<=20,'每份变体数须为1—20的整数');
+  need(selected.length<=50,'一次最多选择50个来源打法');
+  const d=dedupeCandidateRows(selected,$('excludeClones').checked);need(d.rows.length>=1,'排除同操作复刻后没有可导出的打法');
+  need(d.rows.length*perSource<=300,'导出的变体总数不能超过300');
+  const liveBases=d.rows.map(e=>{const live=buildLiveInput(e.response,e.metadata.name||e.response.report.sceneInfo.playerInfos[0].name);markDuplicate(live.sample,e);return live});
+  const first=liveBases[0].sample;need(liveBases.every(x=>x.sample.charID===first.charID&&x.sample.heart===first.heart),'所选打法必须是同一角色、同一心法');
+  need(liveRoleMatches(d.rows[0].response.report.sceneInfo.playerInfos[0].p1),'选中录像与自身快照角色/心法不一致');
+  const samples=makeJitterVariants(liveBases,jitterFrames,perSource);
+  download({format:'zm4-live-input-bundle-v1',clientVersion:5950,copyId:300109,forceSeed:false,
+   sourceAssessment:{mode:'jittered_operation_replay_bundle',runtimeValidated:false,count:samples.length,sources:liveBases.length,jitterFrames,variantsPerSource:perSource,excludedClones:d.skipped},
+   samples},'zm4_live_input_jitter_'+samples.length+'.json');
+  say(`已导出${samples.length}份随机抖动变体（${liveBases.length}份来源×每份${perSource}个，±${jitterFrames}帧）`+(d.skipped?`，排除${d.skipped}份同操作复刻`:'')+'。游戏主城导入后每局随机抽取一种；每份已附带sourceReportId与jitter来源标记并按帧微调时序；是否仍能击杀需先在研究室连测或实战验证。');
+ });
+ $('exportLiveDummy').onclick=guarded(()=>{
+  const selected=selectedCandidates();need(selected.length>=1,'请先在候选列表中按住 Ctrl 或 Shift 选择至少1个打法');
+  const dRaw=$('dummyCount').value.trim(),cRaw=$('jitterCount').value.trim(),dummyCount=Number(dRaw),perSource=Number(cRaw);
+  need(dRaw!==''&&Number.isInteger(dummyCount)&&dummyCount>=1&&dummyCount<=50,'每份插入无效按键数须为1—50的整数');
+  need(cRaw!==''&&Number.isInteger(perSource)&&perSource>=1&&perSource<=20,'每份变体数须为1—20的整数');
+  need(selected.length<=50,'一次最多选择50个来源打法');
+  const d=dedupeCandidateRows(selected,$('excludeClones').checked);need(d.rows.length>=1,'排除同操作复刻后没有可导出的打法');
+  need(d.rows.length*perSource<=300,'导出的变体总数不能超过300');
+  const liveBases=d.rows.map(e=>{const live=buildLiveInput(e.response,e.metadata.name||e.response.report.sceneInfo.playerInfos[0].name);markDuplicate(live.sample,e);return live});
+  const first=liveBases[0].sample;need(liveBases.every(x=>x.sample.charID===first.charID&&x.sample.heart===first.heart),'所选打法必须是同一角色、同一心法');
+  need(liveRoleMatches(d.rows[0].response.report.sceneInfo.playerInfos[0].p1),'选中录像与自身快照角色/心法不一致');
+  const samples=makeDummyVariants(liveBases,dummyCount,perSource);
+  download({format:'zm4-live-input-bundle-v1',clientVersion:5950,copyId:300109,forceSeed:false,
+   sourceAssessment:{mode:'dummy_key_operation_replay_bundle',runtimeValidated:false,count:samples.length,sources:liveBases.length,dummyPerVariant:dummyCount,variantsPerSource:perSource,dummyKeyCodes:DUMMY_KEYS,excludedClones:d.skipped},
+   samples},'zm4_live_input_dummy_'+samples.length+'.json');
+  say(`已导出${samples.length}份无效按键变体（${liveBases.length}份来源×每份${perSource}个，每份插入${dummyCount}对）`+(d.skipped?`，排除${d.skipped}份同操作复刻`:'')+'。原有事件帧号、顺序与+/-按住时长不变，仅在随机帧追加未绑定键码250—255的空操作；每份附带sourceReportId与dummyKeys来源标记。游戏主城导入后每局随机抽取一种；是否仍能击杀需先在研究室连测或实战验证。');
  });
  $('exportLive').onclick=guarded(()=>{
   need($('liveResult').value!=='','尚无自身属性击杀结果');const row=resultRows[Number($('liveResult').value)];need(row?.variant==='own'&&row.status==='win','请选择自身属性击杀结果');
@@ -157,8 +267,10 @@
   const eligible=bundleRows.filter(e=>!own||(roles[e.response.report.sceneInfo.playerInfos[0].p1.charID]===roles[own.charID]&&Number(e.response.report.sceneInfo.playerInfos[0].p1.professionType)===Number(own.professionType)));
   sortedRows=eligible.map(e=>{const p=e.response.report.sceneInfo.playerInfos[0].p1,a=sums(p),b=own?sums(own):null;const distance=b?matchFields.reduce((n,[k])=>n+weights[k]*Math.abs(a[k]-b[k])/Math.max(Math.abs(a[k]),1e-9),0)/total:0;return {...e,distance,sourceStats:a,ownStats:b}});
   sortedRows.sort((a,b)=>{if(own&&a.distance!==b.distance)return a.distance-b.distance;return Number(b.metadata.score||0)-Number(a.metadata.score||0)||(a.metadata.rank??Infinity)-(b.metadata.rank??Infinity)});
-  $('candidates').replaceChildren();sortedRows.forEach((e,i)=>{const o=document.createElement('option');o.value=i;o.textContent=`匹配第${i+1} · ${e.metadata.name||e.response.report.sceneInfo.playerInfos[0].name} · 官方${Number.isInteger(e.metadata.rank)?'第'+(e.metadata.rank+1)+'名':'名次未记录'} · ${e.metadata.score??'得分未记录'} · ${Number(e.response.report.sceneInfo.playerInfos[0].p1.professionType)===2?'第二':'第一'}心法${own?' · 加权差距'+(e.distance*100).toFixed(2)+'%（越小越接近） · '+matchDifferenceText(e):''}`;$('candidates').append(o)});
-  $('candidates').selectedIndex=-1;renderMatchDetails();$('bundleInfo').textContent=`已载入${bundleRows.length}份，当前角色/心法匹配${sortedRows.length}份。${own?'按加权属性差距排序；相同时再比较得分、官方名次。':'尚无自身快照，暂按得分、官方名次展示。'}匹配差距不是胜率；均待原生回放验证。`;
+  const sigFirst=new Map();sortedRows.forEach(e=>{e.operationSignature=operationSignature(e.response);const first=sigFirst.get(e.operationSignature);e.cloneOf=first||null;if(!first)sigFirst.set(e.operationSignature,e)});
+  const duplicateCount=sortedRows.filter(e=>e.cloneOf).length;
+  $('candidates').replaceChildren();sortedRows.forEach((e,i)=>{const o=document.createElement('option');o.value=i;o.textContent=`匹配第${i+1} · ${e.metadata.name||e.response.report.sceneInfo.playerInfos[0].name} · 官方${Number.isInteger(e.metadata.rank)?'第'+(e.metadata.rank+1)+'名':'名次未记录'} · ${e.metadata.score??'得分未记录'} · ${Number(e.response.report.sceneInfo.playerInfos[0].p1.professionType)===2?'第二':'第一'}心法${own?' · 加权差距'+(e.distance*100).toFixed(2)+'%（越小越接近） · '+matchDifferenceText(e):''}${e.cloneOf?' · ⚠同操作复刻(同「'+(e.cloneOf.metadata.name||e.cloneOf.response.report.sceneInfo.playerInfos[0].name||e.cloneOf.response.report.reportId)+'」)':''}`;$('candidates').append(o)});
+  $('candidates').selectedIndex=-1;renderMatchDetails();$('bundleInfo').textContent=`已载入${bundleRows.length}份，当前角色/心法匹配${sortedRows.length}份。${own?'按加权属性差距排序；相同时再比较得分、官方名次。':'尚无自身快照，暂按得分、官方名次展示。'}${duplicateCount?'其中'+duplicateCount+'份与排序更前的候选操作签名完全一致（已标⚠同操作复刻）。':''}匹配差距不是胜率；均待原生回放验证。`;
  }
  function renderMatchDetails(){const e=firstSelectedCandidate();$('matchDetails').textContent=e?(ownTemplate?matchDifferenceText(e).split('；').join('\n'):'导入自身快照后显示攻击、闪避、生命、魔法、魂暴（魂击）、魂伤的双方数值与差距。')+'\n\n'+awakenCompareText(e.response.report.sceneInfo.playerInfos[0].p1):'尚无选中的候选。'}
  $('candidates').onchange=renderMatchDetails;

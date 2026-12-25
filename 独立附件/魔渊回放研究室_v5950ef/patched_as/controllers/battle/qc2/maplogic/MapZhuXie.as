@@ -17,6 +17,7 @@ package controllers.battle.qc2.maplogic
    import flash.display.MovieClip;
    import flash.display.Sprite;
    import flash.events.Event;
+   import flash.events.MouseEvent;
    import models.constants.Const;
    import models.managers.BuffModelManager;
    import models.proxys.ZhuXieProxy;
@@ -39,6 +40,8 @@ package controllers.battle.qc2.maplogic
       private var _timeTip:MovieClip;
       
       private var _hasEnter:Boolean;
+      
+      private var _backBtn:DisplayObject;
       
       private var _diff:Array;
       
@@ -142,6 +145,7 @@ package controllers.battle.qc2.maplogic
          var _loc3_:Class = _loc4_.loaderInfo.applicationDomain.getDefinition("btn_back") as Class;
          hbox = new HBox(_ui);
          var _loc2_:DisplayObject = new _loc3_();
+         _backBtn = _loc2_;
          hbox.addChild(_loc2_);
          hbox.draw();
          hbox.y = 590 - hbox.height / 2;
@@ -156,6 +160,16 @@ package controllers.battle.qc2.maplogic
             _timeTip.y = 0;
             this.updateTimeView(battleLogic.levelParame.config.countDownTime / 1000);
          }
+      }
+      
+      public function clickBackButtonForTimeout() : Boolean
+      {
+         if(_hasEnter || _backBtn == null || _backBtn.parent == null)
+         {
+            return false;
+         }
+         _backBtn.dispatchEvent(new MouseEvent(MouseEvent.CLICK,true));
+         return true;
       }
       
       override public function goEndtScreen() : void

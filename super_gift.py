@@ -279,9 +279,10 @@ def refresh(force=False):
                 'gifts': gifts,
             }
             if newest is None:
+                from activity_config import NAME_TABLES, TABLE_NAMES, validate as validate_activity_tables
+                keep_blocks = set(TABLE_NAMES) | {'Argot.xml'} | set(NAME_TABLES.values())
                 blocks = {_clean_name(block): content for block, content in _swf_blocks(data)
-                          if _clean_name(block) in ('Activity.xml', 'Reward.xml', 'Argot.xml',
-                                                    'PetCollect.xml', 'Fish.xml', 'ActivityTask.xml', 'Shop.xml', 'Dungeon.xml', 'ZhuXie.xml')}
+                          if _clean_name(block) in keep_blocks}
                 activity = blocks.get('Activity.xml')
                 if activity is None:
                     raise RuntimeError('官方配置缺少Activity.xml，无法核实免费礼包')
@@ -297,11 +298,15 @@ def refresh(force=False):
                 result['freeRewards'] = {str(row['id']): row for row in _records(blocks['Reward.xml']) if str(row.get('id')) in reward_ids}
                 result['freeSchema'] = 2
                 result['freeVersion'] = version
-                from activity_config import validate as validate_activity_tables
-                result['activityTables'] = validate_activity_tables({
+                tables_data = {
                     'version': version, 'sha256': result['sha256'],
-                    'tables': {key: _records(blocks[key]) for key in
-                               ('Activity.xml', 'PetCollect.xml', 'Fish.xml', 'ActivityTask.xml', 'Shop.xml', 'Dungeon.xml', 'ZhuXie.xml')}})
+                    'tables': {key: _records(blocks[key]) for key in TABLE_NAMES if key in blocks}}
+                for target_key, source_name in NAME_TABLES.items():
+                    if source_name in blocks:
+                        tables_data[target_key] = {
+                            str(row['id']): str(row.get('name') or row['id'])
+                            for row in _records(blocks[source_name]) if str(row.get('id', '')).isdigit()}
+                result['activityTables'] = validate_activity_tables(tables_data)
                 newest = result
             else:
                 # 灵魂礼包可能回溯旧包；免费活动始终以最新包为准。

@@ -1,8 +1,5 @@
 """主线及隐藏房刷取共用流程。"""
-import json
-from pathlib import Path
 
-BASE = Path(__file__).resolve().parent / "output_cg1_20260921_1_2"
 REWARD_MODES = {
     "全部领取（道具/经验/灵魂）": "all",
     "不领道具，领取经验和灵魂": "exp_spirit",
@@ -12,14 +9,44 @@ REWARD_MODES = {
 # 缉妖令只领取活动面板展示的四种奖励，场内恢复道具和能量飞球不入包。
 JIYAO_REWARD_IDS = frozenset(("197200005", "197100006", "106100002", "107100002"))
 
-_DUNGEON_ROWS = None
 
 def dungeon_rows():
-    global _DUNGEON_ROWS
-    if _DUNGEON_ROWS is None:
-        _DUNGEON_ROWS = {int(r["id"]): r for r in json.loads(
-            (BASE / "036___Dungeon.xml.json").read_text(encoding="utf-8"))["RECORD"]}
-    return _DUNGEON_ROWS
+    """始终读取当前本地官方配置表 Dungeon.xml（随配置刷新）。"""
+    from activity_config import load
+    return {int(row['id']): row for row in load()['tables']['Dungeon.xml']}
+
+
+def mainline_levels():
+    """从 Dungeon.xml 推导普通主线关卡，返回倒序 [(关卡ID, 名称), ...]。"""
+    rows = dungeon_rows()
+    levels = []
+    for mid in sorted(rows):
+        row = rows[mid]
+        if (0 < mid < 100 and str(row.get('isHide', '0')) == '0'
+                and str(row.get('difficult', '0')) == '0'):
+            levels.append((mid, str(row.get('name') or mid)))
+    levels.reverse()
+    return levels
+
+
+def required_hidden_map():
+    """从 Dungeon.xml 推导相邻主线之间必经的隐藏Boss关：{前置主线: 隐藏关}。"""
+    rows = dungeon_rows()
+    levels = sorted(mid for mid in rows
+                    if 0 < mid < 100 and str(rows[mid].get('isHide', '0')) == '0'
+                    and str(rows[mid].get('difficult', '0')) == '0')
+    result = {}
+    for current, following in zip(levels, levels[1:]):
+        row = rows[following]
+        for key in ('fromId', 'prevId'):
+            try:
+                hidden = int(row.get(key, -1) or -1)
+            except (TypeError, ValueError):
+                continue
+            if hidden in rows and hidden != current and str(rows[hidden].get('isHide')) == '1':
+                result[current] = hidden
+                break
+    return result
 
 # 少数早期隐藏房 fromId 写的是后一关；按实际入口关补全，避免误用 prevId 串到无关关卡。
 HIDDEN_ENTRY_OVERRIDES = {
@@ -29,11 +56,6 @@ HIDDEN_ENTRY_OVERRIDES = {
 def free_ticket(row):
     """ticket 为 300 等数值时代表每次进入消耗点券，自动路线一律拒绝。"""
     return (row or {}).get("ticket") in (None, "", 0, "0", {}, [])
-
-# 少数早期隐藏房 fromId 写的是后一关；按实际入口关补全，避免误用 prevId 串到无关关卡。
-HIDDEN_ENTRY_OVERRIDES = {
-    7: (1005,),  # 普陀隐藏：配置 fromId=8，入口在普陀山脚
-}
 
 def hidden_choices(mid):
     """列出本关可进的隐藏/Boss房。早期关多写 fromId/specialDoor，后期才有 comefromId。"""
@@ -130,7 +152,8 @@ def boss_clear_route(dungeon_id, target_id, need):
     }
 
 def clear_stage(flow, scene, mid, enter_w=False, pick_equips=False, *, reward_mode="all",
-                only_item_ids=None, quest_count=False, report_kills=False, filter_jiyao_rewards=True):
+                only_item_ids=None, quest_count=False, report_kills=False, filter_jiyao_rewards=True,
+                failure_settlement=False):
     if reward_mode not in REWARD_MODES.values():
         raise ValueError("未知的奖励领取模式")
     row = dungeon_rows().get(mid)
@@ -194,16 +217,18 @@ def clear_stage(flow, scene, mid, enter_w=False, pick_equips=False, *, reward_mo
     request("finishDungeon", {"dungeonId": mid})
     p1 = scene["curRecord"]["p1"]
     # quest_count：支线任务计次需要 completed 带 16777216 且带 enterW，由支线模块显式开启；
-    # 其它调用方保持原行为，避免影响限时活动等结算。
+    # failure_settlement：主线刷取使用 completed=0 的失败结算，保留已拾取掉落/经验/灵魂但不增加通关计数。
     counted = enter_w or quest_count
+    completed = 0 if failure_settlement else ((1 | 16777216) if counted else 1)
     payload = {"copyId": drops["copyId"], "pickItems": picks, "mobIds": mobs,
-        "killMonsters": kills, "completed": (1 | 16777216) if counted else 1,
+        "killMonsters": kills, "completed": completed,
         "currentEXP": p1.get("experience", 0),
         "pickExp": exp, "pickSp": spirit, "propertyP1Str": ";".join(str(p1.get(k, 0))
         for k in ("hpMax", "mpMax", "atk", "phyDef", "reHP", "reMP")),
         "propertyP2Total": 0, "hitCombo": 100}
-    if counted:
+    if counted and not failure_settlement:
         payload["enterW"] = 1
     settled = request("syncDropInfoNew", payload)
     return {"mid": mid, "counts": counts, "featherCounts": feather_counts,
-            "details": details, "settled": settled}
+            "details": details, "settled": settled, "completed": completed,
+            "failureSettlement": bool(failure_settlement)}

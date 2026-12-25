@@ -1,11 +1,8 @@
 """法宝/羽毛洗练。预览与确认共用连接，避免确认到其他实例。"""
-import json
 import threading
-from pathlib import Path
 import tkinter as tk
 from tkinter import ttk, messagebox
 
-BASE = Path(__file__).parent / 'output_cg1_20260921_1_2'
 ATTRS = {'growthRate':'成长率', 'fiveElements':'五行', 'hpMax':'生命', 'mpMax':'魔法',
          'atk':'攻击', 'phyDef':'防御', 'critical':'暴击', 'toughness':'韧性',
          'lucky':'幸运', 'guardian':'守护', 'dodge':'闪避', 'hit':'命中',
@@ -15,7 +12,11 @@ MAGIC_LOCKS = ('hpMax','mpMax','atk','phyDef','reHP','reMP','suckBlood','backLas
 
 
 def rows(name):
-    return json.loads((BASE / name).read_text(encoding='utf-8'))['RECORD']
+    from activity_config import related_rows
+    table = {'057___Feather.xml.json': 'Feather.xml', '236___VIP.xml.json': 'VIP.xml',
+             '106___Magicweapon.xml.json': 'Magicweapon.xml',
+             '242___Wing.xml.json': 'Wing.xml'}.get(name, name)
+    return related_rows(table)
 
 
 def values(data):
@@ -76,9 +77,10 @@ class WashPage:
         self.app = app; self.keep = keep; self.kind = kind; self.data = []; self.scene = None
         self.identity = None; self.flow = None; self.pending = None; self.busy = False
         self.names = {}; self.lock_vars = {}
+        from activity_config import related_rows
         self.feathers = {str(r['id']):r for r in rows('057___Feather.xml.json')}
         self.vips = {int(r['id']):r for r in rows('236___VIP.xml.json')}
-        self.common = json.loads((BASE/'026___Common.xml.json').read_text(encoding='utf-8'))
+        self.common = related_rows('Common.xml')
         if 'RECORD' in self.common:
             self.common = self.common['RECORD']
         if isinstance(self.common,list):self.common=self.common[0]

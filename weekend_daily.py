@@ -5,7 +5,8 @@ import threading
 from datetime import datetime, timezone, timedelta
 import tkinter as tk
 from tkinter import ttk, messagebox
-from my_daily import MyDailyWindow, DailyEntry, discover_tree, walk_nodes
+from my_daily import (MyDailyWindow, DailyEntry, discover_tree, walk_nodes,
+                      load_active_profile, profile_variant_path)
 from toolbox_identity import require_identity, IdentityBoundFlow, lock_controls
 from fishing_activity import points, checked_request
 
@@ -108,21 +109,39 @@ class WeekendDailyWindow(MyDailyWindow):
     TITLE = '我的日常（周末）'
     SUPPORT_SCHEDULE = False
 
-    def __init__(self, app, tasks, path):
+    def __init__(self, app, tasks, path, enable_profiles=False):
         self.reset_buttons = {}
         self.pending_followups = []
         self.successful_resets = set()
-        self.binding_path = Path(path).with_name('my_daily_weekend_resets.json')
-        try:
-            self.bindings = json.loads(self.binding_path.read_text(encoding='utf-8'))
-            if not isinstance(self.bindings, dict): self.bindings = {}
-        except (OSError, ValueError): self.bindings = {}
-        super().__init__(app, tasks, path)
+        self.binding_base_path = Path(path).with_name('my_daily_weekend_resets.json')
+        if enable_profiles:
+            profile_name = load_active_profile(path)
+            self.binding_path = profile_variant_path(self.binding_base_path, profile_name)
+        else:
+            self.binding_path = self.binding_base_path
+        self.bindings = {}
+        self._load_bindings()
+        super().__init__(app, tasks, path, enable_profiles=enable_profiles)
         legacy = [k for k,v in self.check_vars.items() if k.startswith('weekend_reset_') and v.get()]
         if len(legacy) > 4:
             for key in legacy: self.check_vars[key].set(False)
             self._check_changed()
             app._log('[周末日常] 旧配置勾选了超过4个重置项，已取消重置勾选，请重新选择（最多4项）')
+
+    def _load_bindings(self):
+        try:
+            data = json.loads(self.binding_path.read_text(encoding='utf-8'))
+            if not isinstance(data, dict):
+                data = {}
+        except (OSError, ValueError):
+            data = {}
+        self.bindings = data
+
+    def apply_profile_switch(self, name):
+        super().apply_profile_switch(name)
+        if getattr(self, 'binding_base_path', None) is not None:
+            self.binding_path = profile_variant_path(self.binding_base_path, name)
+            self._load_bindings()
 
     def profile(self):
         if not self.app.client or not self.app.current_save:

@@ -17,6 +17,7 @@ package controllers.battle.qc2
    import models.vo.BuffVO;
    import models.vo.UserVO;
    import models.vo.SkillConfigVO;
+   import controllers.battle.qc2.maplogic.MapZhuXie;
    import viewers.entitys.Entity;
    import viewers.entitys.man.RoleEntity;
    import viewers.entitys.man.MonsterEntity;
@@ -720,6 +721,7 @@ package controllers.battle.qc2
          researchButton("实战：持续预备/取消",0,"live_arm",204);
          researchButton("实战急停",160,"live_stop",204);
          researchButton("自动重新挑战开关",320,"live_retry",204);
+         researchButton("超时返回失败页开关",0,"live_timeout",238);
          researchInstallProgress(s);
          s.addEventListener(KeyboardEvent.KEY_DOWN,onResearchQueueKey);
          showObserver("JSON研究室：导入本地录像，由原生引擎运行；不提交成绩");
@@ -746,6 +748,7 @@ package controllers.battle.qc2
          var kind:String = e.currentTarget.name;
          if(kind == "live_arm") { if(macroSamples.length == 0) { showObserver("请先导入网页导出的实战操作JSON"); return; } handleMacroCommand(119); return; }
          if(kind == "live_retry") { handleMacroCommand(118); return; }
+         if(kind == "live_timeout") { handleMacroCommand(116); return; }
          if(kind == "live_stop") { handleMacroCommand(120); return; }
          if(researchManualCommand(kind)) return;
          if(researchBatchCommand(kind)) return;
@@ -1435,6 +1438,8 @@ package controllers.battle.qc2
       private static var macroSelected:int = 0;
       private static var macroArmed:Boolean = false;
       private static var macroAutoRetry:Boolean = true;
+      private static var macroTimeoutReturn:Boolean = false;
+      private static var macroTimeoutFrame:int = 420;
       private static var macroStage:Stage;
       private static var macroLabel:TextField;
       private static var macroControls:Sprite;
@@ -1448,6 +1453,7 @@ package controllers.battle.qc2
       private var macroEvents:Array = [];
       private var macroUser:UserVO;
       private var macroSource:Object;
+      private var macroTimeoutTriggered:Boolean = false;
 
       public static function installControl(s:Stage) : void
       {
@@ -1460,7 +1466,7 @@ package controllers.battle.qc2
          s.addEventListener("deactivate",onMacroFocusLost);
          macroLabel = new TextField();
          macroLabel.width = 480;
-         macroLabel.height = 46;
+         macroLabel.height = 60;
          macroLabel.x = Math.max(8,s.stageWidth-488);
          macroLabel.y = 320;
          macroLabel.background = true;
@@ -1471,21 +1477,23 @@ package controllers.battle.qc2
          s.addChild(macroLabel);
          macroControls = new Sprite();
          macroControls.x = Math.max(8,s.stageWidth-488);
-         macroControls.y = 368;
+         macroControls.y = 384;
          s.addChild(macroControls);
          addMacroButton("切换样本",117,0);
          addMacroButton("持续预备/取消",119,120);
          addMacroButton("急停",120,240);
          addMacroButton("自动重试开关",118,360);
-         showMacro("未预备；可点下方按钮，或F6切换／F8预备／F9急停");
+         addMacroButton("超时返回开关",116,0,32);
+         showMacro("未预备；可点下方按钮，或F5超时返回／F6切换／F8预备／F9急停");
          emitMacro({event:"controls_ready",version:2});
       }
 
-      private static function addMacroButton(text:String,code:int,xpos:int) : void
+      private static function addMacroButton(text:String,code:int,xpos:int,ypos:int = 0) : void
       {
          var button:Sprite = new Sprite();
          button.name = String(code);
          button.x = xpos;
+         button.y = ypos;
          button.buttonMode = true;
          button.graphics.beginFill(code == 120 ? 0xA83232 : 0x275D88);
          button.graphics.drawRoundRect(0,0,118,28,6,6);
@@ -1519,7 +1527,7 @@ package controllers.battle.qc2
       {
          if(macroLabel != null && macroStage != null)
          {
-            macroLabel.text = "实战 R6 / " + (macroSamples.length > 0 ? macroSamples[macroSelected].name : "未导入实战操作") + " / 持续预备:" + (macroArmed ? "开" : "关") + " / 自动重试:" + (macroAutoRetry ? "开" : "关") + "\n" + text;
+            macroLabel.text = "实战 R6 / " + (macroSamples.length > 0 ? macroSamples[macroSelected].name : "未导入实战操作") + " / 持续预备:" + (macroArmed ? "开" : "关") + " / 自动重试:" + (macroAutoRetry ? "开" : "关") + " / 超时返回:" + (macroTimeoutReturn ? "开" : "关") + "\n" + text;
             if(macroLabel.parent == macroStage)
                macroStage.setChildIndex(macroLabel,macroStage.numChildren - 1);
             if(macroControls != null && macroControls.parent == macroStage)
@@ -1530,7 +1538,7 @@ package controllers.battle.qc2
 
       private static function onMacroKeyUp(e:KeyboardEvent) : void
       {
-         if(e.keyCode == 117 || e.keyCode == 118 || e.keyCode == 119 || e.keyCode == 120)
+         if(e.keyCode == 116 || e.keyCode == 117 || e.keyCode == 118 || e.keyCode == 119 || e.keyCode == 120)
          {
             e.preventDefault();
             e.stopImmediatePropagation();
@@ -1540,7 +1548,7 @@ package controllers.battle.qc2
 
       private static function onMacroControl(e:KeyboardEvent) : void
       {
-         if(e.keyCode != 117 && e.keyCode != 118 && e.keyCode != 119 && e.keyCode != 120) return;
+         if(e.keyCode != 116 && e.keyCode != 117 && e.keyCode != 118 && e.keyCode != 119 && e.keyCode != 120) return;
          e.preventDefault();
          e.stopImmediatePropagation();
          if(macroHotkeys[String(e.keyCode)]) return;
@@ -1551,6 +1559,7 @@ package controllers.battle.qc2
       private static function handleMacroCommand(code:int) : void
       {
          if(code == 118) { macroAutoRetry = !macroAutoRetry; showMacro("自动重试：" + (macroAutoRetry ? "开" : "关")); return; }
+         if(code == 116) { macroTimeoutReturn = !macroTimeoutReturn; showMacro("超时返回失败页：" + (macroTimeoutReturn ? "开" : "关")); return; }
          if(code == 120)
          {
             macroArmed = false; macroAutoRetry = false;
@@ -1640,6 +1649,7 @@ package controllers.battle.qc2
          macroSource = macroSamples[macroSelected];
          macroSchedule = macroSource.schedule;
          macroRunning = true;
+         macroTimeoutTriggered = false;
          macroActive = this;
          emitMacro({event:"started",sample:macroSource.name,sourceReport:macroSource.reportId,
                     sourceSeed:macroSource.seed,sourceEndFrame:macroSource.endFrame,
@@ -1710,6 +1720,44 @@ package controllers.battle.qc2
          macroRunning = false;
          macroActive = null;
          showMacro(reason);
+      }
+
+      private function checkMacroTimeout() : void
+      {
+         if(macroTimeoutTriggered || !macroTimeoutReturn || !macroArmed || macroSamples.length == 0 || macroSource == null) return;
+         var manager:BattleModelManager = BattleModelManager.getIns();
+         if(manager.levelInfo == null || manager.levelInfo.id != 300109) return;
+         if(manager.levelParam == null || manager.levelParam.isVideo || manager.levelParam.isMultiplayer || manager.levelParam.logic == null) return;
+         var limit:int = Math.max(macroTimeoutFrame,int(macroSource.endFrame));
+         if(this.f <= limit) return;
+         var logic:BattleLogic = manager.levelParam.logic;
+         if(logic.users == null || logic.users.length != 1 || logic.maplogic == null) return;
+         var player:UserVO = logic.users[0];
+         if(player != null && (player.isDie || player.hp <= 0)) return;
+         var foundBoss:Boolean = false;
+         var bossAlive:Boolean = false;
+         for each(var bossUnit:UserVO in logic.musers)
+         {
+            if(bossUnit != null && bossUnit.boss == 1)
+            {
+               foundBoss = true;
+               if(bossUnit.hp > 0) bossAlive = true;
+            }
+         }
+         if(!foundBoss || !bossAlive) return;
+         var map:MapZhuXie = logic.maplogic as MapZhuXie;
+         if(map == null) return;
+         macroTimeoutTriggered = true;
+         if(macroRunning) stopMacro("超过" + limit + "帧仍未失败且Boss未死亡，已返回失败页",true);
+         if(map.clickBackButtonForTimeout())
+         {
+            showMacro("超过" + limit + "帧仍未失败：已点击返回进入失败页");
+            emitMacro({event:"timeout_return",frame:this.f,limit:limit});
+         }
+         else
+         {
+            macroTimeoutTriggered = false;
+         }
       }
 
       private static function researchLoadLive(input:Object) : void
@@ -1851,6 +1899,7 @@ package controllers.battle.qc2
          _elapsedTime -= 33;
          this._throttleTime -= 33;
          applyMacroFrame();
+         checkMacroTimeout();
          observeFrame();
          if(_testArr)
          {

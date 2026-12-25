@@ -31,7 +31,8 @@ def work(app, request, entry, scene, action, pet_id, prop_index):
     config = collect_config(1)
     if action in ('begin', 'rebegin'):
         require_open(config['activeId'])
-    names = {str(r['id']): r.get('name', r['id']) for r in json.loads((BASE/'output_cg1_20260921_1_2/132___Pet.xml.json').read_text(encoding='utf-8'))['RECORD']}
+    from activity_config import related_rows
+    names = {str(r['id']): r.get('name', r['id']) for r in related_rows('Pet.xml')}
     props = {i: json.loads(config['item%d'%i]) for i in range(1,6)}
     route = 'scene.playerFourthHandler.'
     state = request(route+'getPetCollectData', {})

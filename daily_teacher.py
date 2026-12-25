@@ -1,9 +1,8 @@
 """师徒每日学艺，仅使用gem=0的每日分支。"""
-import json
-from pathlib import Path
 
 def learn(flow,entry,scene,log):
-    rows=json.loads((Path(__file__).parent/'output_cg1_20260921_1_2/100___LearnSkill.xml.json').read_text(encoding='utf-8'))['RECORD']
+    from activity_config import related_rows
+    rows=related_rows('LearnSkill.xml')
     social=flow.request('scene.socialHandler.getSocialInfo',None,timeout=15)
     if social.get('code')!=200 or social.get('error'):raise RuntimeError(social.get('error')or str(social.get('code')))
     friends=(social.get('info')or{}).get('friends')or{}

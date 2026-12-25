@@ -1,7 +1,5 @@
 """道具背包/仓库管理，沿用原客户端的单项存取和同类合并参数。"""
 import threading
-import json
-from pathlib import Path
 from decimal import Decimal, ROUND_CEILING
 from types import SimpleNamespace
 
@@ -22,13 +20,12 @@ WUDU_NAMES = dict(pair for tier in WUDU_TIERS for pair in tier)
 def wudu_sale_estimate(plan, config):
     """Match Unify.sellPrice: ceil(Common.sellDiscount * price * count)."""
     discount = None
-    root = Path(__file__).resolve().parent
-    for folder in ('output_cg1_20260921_1_2', 'config_review_20261012_2/decoded'):
-        for path in (root / folder).glob('*___Common.xml.json'):
-            rows = json.loads(path.read_text(encoding='utf-8-sig'))['RECORD']
-            for row in rows if isinstance(rows, list) else [rows]:
-                if 'sellDiscount' in row:
-                    discount = Decimal(str(row['sellDiscount']))
+    from activity_config import related_rows
+    rows = related_rows('Common.xml')
+    for row in rows if isinstance(rows, list) else [rows]:
+        if isinstance(row, dict) and 'sellDiscount' in row:
+            discount = Decimal(str(row['sellDiscount']))
+            break
     if discount is None or not 0 <= discount <= 1:
         raise RuntimeError('缺少有效售出折扣配置，请停止并核对配置')
     return sum(int((Decimal(str(config[key]['price'])) * count * discount)

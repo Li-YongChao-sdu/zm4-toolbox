@@ -11,7 +11,8 @@ def run(flow,entry,scene,*,attempts,buy_limit,prebuy,baby,minimums,filtering,sto
     petbag=record.get('petList') or {};pets=petbag.get('pets') or [];pets=list(pets.values())if isinstance(pets,dict)else pets
     if len(pets)>=int(petbag.get('itemCount',0)):raise RuntimeError('宠物栏已满')
     old={str(x.get('entityId'))for x in pets};capacity=int(petbag['itemCount'])-len(pets)
-    configs={str(r['id']):r for r in json.loads((Path(__file__).parent/'output_cg1_20260921_1_2/132___Pet.xml.json').read_text(encoding='utf-8'))['RECORD']}
+    from activity_config import related_rows
+    configs={str(r['id']):r for r in related_rows('Pet.xml')}
     bought=0;created=False;result={'attempts':0,'released':[],'kept':[],'missed':0}
     def req(route,body):
         r=flow.request(route,body,timeout=20)

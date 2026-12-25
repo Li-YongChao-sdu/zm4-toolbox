@@ -10,6 +10,21 @@ import sys
 BASE = Path(sys.executable).parent if getattr(sys, 'frozen', False) else Path(__file__).resolve().parent
 FORMAT = '%Y/%m/%d-%H:%M:%S'
 
+# 工具箱统一使用的最新配置表清单：super_gift.refresh 按此清单保存，
+# 各模块通过 related_rows()/prop_names()/equip_names() 读取，配置刷新后自动跟随新表。
+TABLE_NAMES = (
+    'Activity.xml', 'PetCollect.xml', 'Fish.xml', 'ActivityTask.xml',
+    'Shop.xml', 'ShopItem.xml', 'Dungeon.xml', 'DungeonActivity.xml', 'ZhuXie.xml',
+    'YxSign.xml', 'Common.xml', 'VIP.xml',
+    'Collect.xml', 'TaskType.xml', 'LearnSkill.xml', 'Reward.xml',
+    'ShenyuWanted.xml', 'WantedWeather.xml', 'LevelEquity.xml',
+    'TimeRepeat.xml', 'PanTaoHelp.xml', 'DungeonThemeList.xml',
+    'Feather.xml', 'Magicweapon.xml', 'Wing.xml', 'PetCrystal.xml', 'QuestionReward.xml',
+    'Question.xml', 'Prop.xml', 'Soul.xml', 'Horse.xml', 'Pet.xml',
+)
+# 只需 id->名称 的大表，以紧凑映射保存，避免缓存膨胀。
+NAME_TABLES = {'propNames': 'Prop.xml', 'equipNames': 'Equipment.xml'}
+
 
 def version(value):
     match = re.fullmatch(r'cg1_(\d{8})_(\d+)', str(value or ''))
@@ -69,6 +84,21 @@ def activity(activity_id):
     return copy.deepcopy(row)
 
 
+def prop_names():
+    return load().get('propNames') or {}
+
+
+def equip_names():
+    return load().get('equipNames') or {}
+
+
+def item_name(item_id, default=None):
+    name = prop_names().get(str(item_id))
+    if name:
+        return name
+    return default if default is not None else str(item_id)
+
+
 def now():
     return datetime.now(timezone(timedelta(hours=8))).replace(tzinfo=None)
 
@@ -103,7 +133,8 @@ def page_activity_ids():
                '国庆签到·千万灵魂': (1430,), '活动副本（往期）': (674, 675, 1180, 1181),
                '福果来': (1320,), '热闹圣诞节': (67, 68), '深海垂钓': (int(fishing_config()['activeId']),),
                '宠物加速养成': (int(collect_config(1)['activeId']),),
-               '骑装加速养成': (int(collect_config(2)['activeId']),)}
+               '骑装加速养成': (int(collect_config(2)['activeId']),),
+               '凶兽入侵': (560,), '云霄预热签到': (1465,)}
     # 已实现且接口不区分年度的喂狗粮，读取最新同名活动记录。
     mapping['喂狗粮'] = tuple(int(r['id']) for r in rows('Activity.xml') if r.get('name') == '喂狗粮')
     try:

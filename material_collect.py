@@ -1,8 +1,6 @@
 """普通材料采集：材料目录来自游戏 Collect 配置。"""
-import json
 import math
 import threading
-from pathlib import Path
 
 
 def server_time(entry, scene):
@@ -165,7 +163,8 @@ def claim_and_repeat(request, rows, scene, log=lambda text: None):
 def build_tab(app):
     import tkinter as tk
     from tkinter import ttk, messagebox
-    rows = json.loads((Path(__file__).parent / 'output_cg1_20260921_1_2/025___Collect.xml.json').read_text(encoding='utf-8'))['RECORD']
+    from activity_config import related_rows
+    rows = related_rows('Collect.xml')
     rows = [r for r in rows if r.get('propType') in ('2', '3', '4')]
     tab = ttk.Frame(app.daily_notebook, padding=10)
     app.daily_notebook.add(tab, text='材料采集')
@@ -183,8 +182,10 @@ def build_tab(app):
     available = {}
     def update(event=None):
         available.clear()
+        from activity_config import related_rows
+        current_rows = [r for r in related_rows('Collect.xml') if r.get('propType') in ('2', '3', '4')]
         kind = {'木材':'2', '矿石':'3', '布料':'4'}[category.get()]
-        for r in rows:
+        for r in current_rows:
             if r['propType'] == kind:
                 available['%s（%s）' % (r['name'], r.get('label', ''))] = r
         choice['values'] = list(available)
