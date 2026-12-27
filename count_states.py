@@ -105,6 +105,8 @@ def refresh(app):
             def basic():
                 app._all_count_snapshot = {'slot': slot, 'counts': counts, 'scene': raw}
                 app._cache_main_dailycount(raw, slot)
+                if hasattr(app, '_show_fulushou_counts'):
+                    app._show_fulushou_counts(app._fulushou_counts(raw))
                 for label_name in ('lbl_nm_power','lbl_sj_power'):
                     getattr(app, label_name).config(text='当前体力: %s' % cur.get('collectPower', '未知'))
                 app.lbl_sj_week.config(text='镜域周剩余: %d' % app._get_jingyu_week_remain(cur))
@@ -138,7 +140,7 @@ def refresh(app):
                 except Cancelled: return
                 except Exception as error:
                     if current(): app._log('[次数刷新] %s：%s' % (name, error))
-            if current(): app._log('[次数刷新] 槽%s：主线、噩梦、神域/镜域、宠物装备、坐骑、太古、螺旋、罗汉、地藏/虚空藏、活动副本及日常任务状态已刷新。' % slot)
+            if current(): app._log('[次数刷新] 槽%s：主线、噩梦、神域/镜域、宠物装备、坐骑、太古、螺旋、罗汉、地藏/虚空藏、福禄寿、活动副本及日常任务状态已刷新。' % slot)
         except Exception as error:
             if current():
                 app._log('[次数刷新] 槽%s读取失败：%s；不沿用旧存档次数。' % (slot, error))

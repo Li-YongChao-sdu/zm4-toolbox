@@ -92,6 +92,18 @@ def equip_names():
     return load().get('equipNames') or {}
 
 
+def equipment_names():
+    """装备名映射：普通装备 + 装备背包里的法宝（Magicweapon）。"""
+    names = dict(equip_names())
+    try:
+        for row in related_rows('Magicweapon.xml'):
+            if isinstance(row, dict) and row.get('id') is not None:
+                names[str(row['id'])] = str(row.get('name') or row['id'])
+    except Exception:
+        pass
+    return names
+
+
 def item_name(item_id, default=None):
     name = prop_names().get(str(item_id))
     if name:

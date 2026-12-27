@@ -31,8 +31,8 @@ def latest_prop_names():
 
 def latest_equip_names():
     try:
-        from activity_config import equip_names
-        names = equip_names()
+        from activity_config import equipment_names
+        names = equipment_names()
         if names:
             return names
     except Exception:
@@ -543,6 +543,7 @@ class ToolBoxApp(HalloweenPage, JiuZhuanPage, FeedDogPage, FeatherBagPage,
         self._survival_data = None
         self._survival_loading = False
         self._survival_finished_today = False
+        self._survival_state_date = None
         self._survival_reward_busy = False
         self._dice_stop_event = threading.Event()
         self._forest_stop_event = threading.Event()
@@ -1251,14 +1252,16 @@ class ToolBoxApp(HalloweenPage, JiuZhuanPage, FeedDogPage, FeatherBagPage,
             self._quick_end_item(label, "跳过：活动已过期")
             self.root.after(0, self._quick_next)
             return
-        if button is not None and button.instate(["disabled"]):
+        if button is not None:
             done_check = getattr(button, "daily_is_done", None)
             if callable(done_check) and done_check():
                 self._log(self._quick_tag() + (" 跳过 %s：今日已完成" % label))
                 self._quick_end_item(label)
                 self.root.after(0, self._quick_next)
                 return
-        if button is not None and button.instate(["disabled"]) and prepare:
+        needs_prepare = getattr(button, "daily_needs_prepare", None) if button is not None else None
+        if (button is not None and prepare and
+                (button.instate(["disabled"]) or (callable(needs_prepare) and needs_prepare()))):
             if isinstance(prepare, tuple):
                 prepare_method, _ = prepare
                 self._log(self._quick_tag() + (" %s：先检测剩余次数" % label))
@@ -2472,9 +2475,13 @@ class ToolBoxApp(HalloweenPage, JiuZhuanPage, FeedDogPage, FeatherBagPage,
 
     def _enable_all_buttons(self):
         self._survival_finished_today = False
+        self._survival_data = None
+        self._survival_state_date = None
         if self.btn_quick_stop.instate(["disabled"]):
             self.btn_quick_run.config(state="normal")
         self.btn_load_survival.config(state="normal")
+        self.btn_auto_answer.config(state="disabled")
+        self.btn_auto_answer_score.config(state="disabled")
         self.btn_survival_reward.config(state="normal")
         self.btn_daily_run.config(state="normal")
         self.btn_daily_partial.config(state="normal")
@@ -2619,12 +2626,20 @@ class ToolBoxApp(HalloweenPage, JiuZhuanPage, FeedDogPage, FeatherBagPage,
 
     # ========== 生存大冒险 ==========
     def _survival_answers_done(self):
+        today = self._today_key()
+        if getattr(self, "_survival_state_date", None) != today:
+            return False
         if getattr(self, "_survival_finished_today", False):
             return True
         data = self._survival_data
-        if not data:
+        if not data or data.get("date") != today:
             return False
         return data.get("cur_q", 0) >= len(data.get("qids") or [])
+
+    def _survival_needs_prepare(self):
+        today = self._today_key()
+        data = self._survival_data
+        return not data or data.get("date") != today
 
     def _prepare_survival_answer(self):
         """我的日常里单独收藏答题按钮时，先自动加载今日题目。"""
@@ -2634,9 +2649,17 @@ class ToolBoxApp(HalloweenPage, JiuZhuanPage, FeedDogPage, FeatherBagPage,
         if getattr(self, "_survival_loading", False):
             self._log("[生存大冒险] 正在加载今日题目，等待加载完成")
             return
-        if not self._survival_data:
+        today = self._today_key()
+        data = self._survival_data
+        if not data or data.get("date") != today:
+            self._survival_data = None
+            self._survival_state_date = None
+            self._survival_finished_today = False
             self._log("[生存大冒险] 自动加载今日题目...")
             self._load_survival()
+            return
+        if self._survival_answers_done():
+            self._log("[生存大冒险] 今日题目已全部答完")
             return
         self._log("[生存大冒险] 题目已加载，但答题按钮不可用；保命方案可能不存在，请改用积分最大化")
 
@@ -2870,6 +2893,7 @@ class ToolBoxApp(HalloweenPage, JiuZhuanPage, FeedDogPage, FeatherBagPage,
                 remaining = qids[cur_q:]
                 if not remaining:
                     self._survival_finished_today = True
+                    self._survival_state_date = self._today_key()
                     self._log("[生存大冒险] 今日已答完，跳过")
                     return
 
@@ -2911,6 +2935,7 @@ class ToolBoxApp(HalloweenPage, JiuZhuanPage, FeedDogPage, FeatherBagPage,
                         break
                 if cur_q + answered >= len(qids):
                     self._survival_finished_today = True
+                    self._survival_state_date = self._today_key()
                 self._log("[生存大冒险] 完成，总积分：%d" % total)
             except Exception as exc:
                 self._log("[生存大冒险] 异常：%s" % exc)
@@ -2933,7 +2958,12 @@ class ToolBoxApp(HalloweenPage, JiuZhuanPage, FeedDogPage, FeatherBagPage,
     def _load_survival(self):
         if not self.client or self.current_save is None:
             return
+        self._survival_data = None
+        self._survival_state_date = None
+        self._survival_finished_today = False
         self.btn_load_survival.config(state="disabled")
+        self.btn_auto_answer.config(state="disabled")
+        self.btn_auto_answer_score.config(state="disabled")
         self._survival_loading = True
         self.text_survival.delete("1.0", "end")
         self._log("[生存大冒险] 加载题目中...")
@@ -2957,10 +2987,13 @@ class ToolBoxApp(HalloweenPage, JiuZhuanPage, FeedDogPage, FeatherBagPage,
                             if begin.get("survivalInfo"):
                                 qinfo = begin["survivalInfo"]
                                 qids = [str(q) for q in qinfo.get("question", [])]
+                                cur_q = int(qinfo.get("curQ") or cur_q)
                     except:
                         pass
 
-                self._survival_data = {"day": day, "attr": attr, "qids": qids, "flow": flow, "cur_q": cur_q}
+                today = self._today_key()
+                self._survival_data = {"day": day, "attr": attr, "qids": qids, "flow": flow,
+                                       "cur_q": cur_q, "date": today}
                 self.root.after(0, lambda: self._on_survival_loaded(attr, qids, day, cur_q))
             except Exception as e:
                 import traceback
@@ -2974,6 +3007,10 @@ class ToolBoxApp(HalloweenPage, JiuZhuanPage, FeedDogPage, FeatherBagPage,
         self.btn_load_survival.config(state="normal")
         self.btn_auto_answer.config(state="disabled")
         self.btn_auto_answer_score.config(state="disabled")
+        today = self._today_key()
+        self._survival_state_date = today
+        if isinstance(self._survival_data, dict):
+            self._survival_data["date"] = today
         self._survival_finished_today = bool(qids) and cur_q >= len(qids)
         role_code = get_role_code(attr)
         role_name = CODE_NAME_MAP.get(role_code, attr.get("born", "未知"))
@@ -3069,6 +3106,14 @@ class ToolBoxApp(HalloweenPage, JiuZhuanPage, FeedDogPage, FeatherBagPage,
         if not self._survival_data:
             return
         data = self._survival_data
+        today = self._today_key()
+        if data.get("date") != today:
+            if getattr(self, "_quick_active", False):
+                self._log("[生存大冒险] 题目缓存不是今天的，等待队列重新加载")
+            else:
+                self._log("[生存大冒险] 题目缓存不是今天的，重新加载今日题目...")
+                self._load_survival()
+            return
         cur_q = data.get("cur_q", 0)
         if cur_q >= len(data["qids"]):
             messagebox.showinfo("提示", "今日题目已全部答完")
@@ -3127,6 +3172,10 @@ class ToolBoxApp(HalloweenPage, JiuZhuanPage, FeedDogPage, FeatherBagPage,
                 data["cur_q"] = int((info.get("survivalInfo") or {}).get("curQ") or data["cur_q"])
             except Exception:
                 pass
+            data["date"] = self._today_key()
+            self._survival_state_date = data["date"]
+            if data.get("cur_q", 0) >= len(data.get("qids") or []):
+                self._survival_finished_today = True
 
             self._log("[生存大冒险] %s完成，总积分: %d" % (label, total))
             self.root.after(0, lambda: (
@@ -9292,6 +9341,9 @@ class ToolBoxApp(HalloweenPage, JiuZhuanPage, FeedDogPage, FeatherBagPage,
         self.fls_status = {}
         self.fls_buttons = {}
         self._fulushou_counts_cache = {2003: 0, 2020: 0, 2046: 0}
+        self._fulushou_counts_date = None
+        self._fulushou_refreshing = False
+        self._fulushou_done = False
         for mid, name in ((2003, "福星"), (2020, "禄星"), (2046, "寿星")):
             row = ttk.Frame(parent)
             row.pack(fill="x", pady=4)
@@ -9306,21 +9358,44 @@ class ToolBoxApp(HalloweenPage, JiuZhuanPage, FeedDogPage, FeatherBagPage,
             button.daily_label = "%s·挑战并结算" % name
             # 打完当天次数后按钮会被刷新为禁用；队列改用完成标记判断结束，避免误以为还在运行。
             button.daily_done_attr = "_fulushou_done"
-            button.daily_is_done = lambda m=mid: self._fulushou_counts_cache.get(m, 0) >= 1
+            button.daily_is_done = lambda m=mid: self._fulushou_done_today(m)
+            button.daily_prepare = self._refresh_fulushou
+            button.daily_needs_prepare = self._fulushou_needs_refresh
             button.pack(side="left")
             self.fls_buttons[mid] = button
         ttk.Button(parent, text="刷新挑战次数", command=self._refresh_fulushou).pack(anchor="w", pady=10)
 
+    @staticmethod
+    def _today_key():
+        return datetime.now().strftime("%Y-%m-%d")
+
+    def _fulushou_done_today(self, mid):
+        return (self._fulushou_counts_date == self._today_key() and
+                self._fulushou_counts_cache.get(mid, 0) >= 1)
+
+    def _fulushou_needs_refresh(self):
+        return self._fulushou_counts_date != self._today_key()
+
     def _fulushou_counts(self, scene):
         history = scene.get("curRecord", {}).get("copyHistory", [])
+        if isinstance(history, dict):
+            history = [row if isinstance(row, dict) else {"id": key, "num": row}
+                       for key, row in history.items()]
         return {mid: int(next((r.get("num", 0) for r in history
                                if int(r.get("id", -1)) == mid), 0))
                 for mid in (2003, 2020, 2046)}
 
     def _refresh_fulushou(self):
         if not self._ensure_login():
-            return
+            return False
+        if getattr(self, "_fulushou_refreshing", False):
+            return True
+        self._fulushou_refreshing = True
+        self._fulushou_done = False
+        for button in self.fls_buttons.values():
+            button.config(state="disabled")
         threading.Thread(target=self._fulushou_refresh_worker, daemon=True).start()
+        return True
 
     def _fulushou_refresh_worker(self):
         try:
@@ -9330,9 +9405,20 @@ class ToolBoxApp(HalloweenPage, JiuZhuanPage, FeedDogPage, FeatherBagPage,
             self._log("[福禄寿] 当前挑战次数：%s" % counts)
         except Exception as e:
             self._log("[福禄寿] 刷新失败：%s" % e)
+            self.root.after(0, self._fulushou_refresh_failed)
+
+    def _fulushou_refresh_failed(self):
+        self._fulushou_refreshing = False
+        today = self._today_key()
+        for mid, button in self.fls_buttons.items():
+            done = self._fulushou_counts_date == today and self._fulushou_counts_cache.get(mid, 0) >= 1
+            button.config(state="disabled" if done else "normal")
 
     def _show_fulushou_counts(self, counts):
         self._fulushou_counts_cache.update(counts)
+        self._fulushou_counts_date = self._today_key()
+        self._fulushou_refreshing = False
+        self._fulushou_done = False
         for mid, count in counts.items():
             self.fls_status[mid].config(text="今日 %d/1" % count)
             self.fls_buttons[mid].config(state="normal" if count < 1 else "disabled")
@@ -11251,7 +11337,10 @@ class ToolBoxApp(HalloweenPage, JiuZhuanPage, FeedDogPage, FeatherBagPage,
             tasks.append((info, count))
 
         detail = "\n".join("%s（%s）：%d次" % (info["name"], info["boss"], count) for info, count in tasks)
-        if not messagebox.askyesno(
+        if getattr(self, "_quick_active", False):
+            # 从“一键运行/我的日常”队列触发时无人值守，直接按页面设置执行。
+            self._log("[地藏/虚空藏] 队列自动执行，跳过确认：%s" % detail.replace("\n", "；"))
+        elif not messagebox.askyesno(
             "确认消耗挑战次数",
             "将按以下次数实际创建副本并领奖：\n%s\n\n配置中的点券消耗为0；领奖会消耗挑战次数。继续吗？" % detail
         ):

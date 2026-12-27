@@ -1,5 +1,6 @@
-"""道具背包/仓库管理，沿用原客户端的单项存取和同类合并参数。"""
+"""背包管理：道具背包/仓库、装备背包与魂器背包。"""
 import threading
+import time
 from decimal import Decimal, ROUND_CEILING
 from types import SimpleNamespace
 
@@ -88,10 +89,58 @@ def read_bag(value):
     return dict(counts=counts, used=used, capacity=int(capacity) if capacity is not None else None)
 
 
-def inspect_inventory(flow, scene):
+def read_independent_bag(value):
+    """读取装备/魂器等独立背包，保留每条实例数据（entityId、属性、镶嵌等）。"""
+    if not isinstance(value, dict):
+        return dict(items=[], used=0, capacity=None, free=None, available=False)
+    rows = value.get('items') or []
+    if isinstance(rows, dict):
+        rows = list(rows.values())
+    if not isinstance(rows, list):
+        raise RuntimeError('未知独立背包列表格式')
+    items = [row for row in rows if isinstance(row, dict)]
+    capacity = value.get('itemCount')
+    free = value.get('freeCount')
+    used = len(items)
+    try:
+        capacity = int(capacity) if capacity is not None else None
+    except (TypeError, ValueError):
+        capacity = None
+    try:
+        free = int(free) if free is not None else None
+    except (TypeError, ValueError):
+        free = None
+    if free is None and capacity is not None:
+        free = max(0, capacity - used)
+    return dict(items=items, used=used, capacity=capacity, free=free, available=True)
+
+
+STAT_FIELDS = (('hpMax', '生命'), ('mpMax', '魔法'), ('atk', '攻击'), ('phyDef', '物防'),
+               ('magRes', '魔抗'), ('critical', '暴击'), ('dodge', '闪避'), ('hit', '命中'),
+               ('lucky', '幸运'), ('guardian', '守护'), ('reHP', '回血'), ('reMP', '回魔'))
+
+
+def format_stats(item):
+    parts = []
+    for key, label in STAT_FIELDS:
+        value = item.get(key)
+        if value in (None, 0, '0', ''):
+            continue
+        if isinstance(value, float):
+            text = '%g' % value
+        else:
+            text = str(value)
+        parts.append('%s:%s' % (label, text))
+    return ' '.join(parts[:6]) or '-'
+
+
+def inspect_inventory(flow, scene, soul_bag=None):
     reply = checked(flow, 'scene.playerSecondHandler.getWareHouseInfo', {})
-    return dict(backpack=read_bag((scene.get('curRecord') or {}).get('itemsBag')),
+    cur = scene.get('curRecord') or {}
+    return dict(backpack=read_bag(cur.get('itemsBag')),
                 warehouse=read_bag(reply.get('itemWareHouse')),
+                equipment=read_independent_bag(cur.get('equipsBag')),
+                soul=read_independent_bag(soul_bag),
                 points={key: (scene.get('user') or {}).get(key) for key in ('gem', 'usedGem')})
 
 
@@ -145,10 +194,18 @@ def verify_transfer(before, after, direction, expected_ids):
 def build_panel(app, parent):
     import tkinter as tk
     from tkinter import messagebox, ttk
-    ttk.Label(parent, text='道具背包 / 仓库', font=('Microsoft YaHei', 12, 'bold')).pack(anchor='w', pady=5)
-    ttk.Label(parent, text='单项存取沿用游戏原始请求，实际转移数量由服务器决定。'
+    notebook = ttk.Notebook(parent)
+    notebook.pack(fill='both', expand=True)
+    items_tab = ttk.Frame(notebook, padding=8)
+    notebook.add(items_tab, text='道具背包 / 仓库')
+    equip_tab = ttk.Frame(notebook, padding=8)
+    notebook.add(equip_tab, text='装备背包')
+    soul_tab = ttk.Frame(notebook, padding=8)
+    notebook.add(soul_tab, text='魂器背包')
+    ttk.Label(items_tab, text='道具背包 / 仓库', font=('Microsoft YaHei', 12, 'bold')).pack(anchor='w', pady=5)
+    ttk.Label(items_tab, text='单项存取沿用游戏原始请求，实际转移数量由服务器决定。'
               '同类合并处理两边全部相同道具，不受搜索和分类筛选影响。', wraplength=850).pack(anchor='w', pady=5)
-    filters = ttk.Frame(parent)
+    filters = ttk.Frame(items_tab)
     filters.pack(fill='x', pady=5)
     ttk.Label(filters, text='名称/ID：').pack(side='left')
     query = tk.StringVar()
@@ -156,11 +213,11 @@ def build_panel(app, parent):
     kind = tk.StringVar(value='全部')
     ttk.Combobox(filters, textvariable=kind, values=('全部', '木', '布', '矿', '木布矿', '其他'),
                  state='readonly', width=10).pack(side='left', padx=4)
-    status = tk.StringVar(value='先登录、选择存档，再刷新。当前为道具背包，不包含装备、羽毛等独立背包。')
-    ttk.Label(parent, textvariable=status, wraplength=850).pack(anchor='w', pady=5)
+    status = tk.StringVar(value='先登录、选择存档，再刷新。可读取道具背包/仓库、装备背包与魂器背包（装备和魂器为只读）。')
+    ttk.Label(items_tab, textvariable=status, wraplength=850).pack(anchor='w', pady=5)
     state = {'snapshot': None, 'identity': None, 'busy': False, 'config': {}}
     tables = {}
-    panels = ttk.Frame(parent)
+    panels = ttk.Frame(items_tab)
     panels.pack(fill='both', expand=True)
     panels.rowconfigure(0, weight=1)
     for column, (side, title) in enumerate((('backpack', '背包'), ('warehouse', '仓库'))):
@@ -186,15 +243,160 @@ def build_panel(app, parent):
         vertical.grid(row=0, column=1, sticky='ns')
         horizontal.grid(row=1, column=0, sticky='ew')
         tables[side] = (tree, capacity)
-    actions = ttk.Frame(parent)
+    actions = ttk.Frame(items_tab)
     actions.pack(anchor='w', pady=8)
     buttons = []
-    ttk.Label(parent, text='单项存取、双向同类合并已有实测记录；五毒一键售出仅处理背包内1—5阶25种材料，整组售出，不受搜索筛选影响。'
+    ttk.Label(items_tab, text='单项存取、双向同类合并已有实测记录；五毒一键售出仅处理背包内1—5阶25种材料，整组售出，不受搜索筛选影响。'
               '若服务器要求二级密码，停止并显示原始业务提示，不绕过验证。',
               foreground='gray', wraplength=850).pack(anchor='w', pady=4)
 
+    # ---------- 装备背包（只读） ----------
+    ttk.Label(equip_tab, text='装备背包（只读）', font=('Microsoft YaHei', 12, 'bold')).pack(anchor='w', pady=5)
+    ttk.Label(equip_tab, text='来自当前存档 curRecord.equipsBag，仅展示服务器返回的装备列表，不执行穿戴、出售或分解。',
+              wraplength=850).pack(anchor='w', pady=4)
+    equip_filters = ttk.Frame(equip_tab)
+    equip_filters.pack(fill='x', pady=5)
+    ttk.Label(equip_filters, text='名称/ID/实体ID：').pack(side='left')
+    equip_query = tk.StringVar()
+    ttk.Entry(equip_filters, textvariable=equip_query, width=28).pack(side='left', padx=4)
+    equip_capacity = tk.StringVar(value='未读取')
+    ttk.Label(equip_tab, textvariable=equip_capacity).pack(anchor='w', pady=3)
+    equip_area = ttk.Frame(equip_tab)
+    equip_area.pack(fill='both', expand=True)
+    equip_area.rowconfigure(0, weight=1)
+    equip_area.columnconfigure(0, weight=1)
+    equip_tree = ttk.Treeview(equip_area, columns=('name', 'id', 'entity', 'level', 'power', 'stats', 'inlay'),
+                              show='headings', selectmode='browse', height=16)
+    for field, heading, width in (('name', '装备', 165), ('id', '装备ID', 95), ('entity', '实体ID', 105),
+                                  ('level', '等级', 50), ('power', '强化经验', 75),
+                                  ('stats', '属性', 280), ('inlay', '镶嵌', 200)):
+        equip_tree.heading(field, text=heading)
+        equip_tree.column(field, width=width, stretch=field in ('name', 'stats', 'inlay'))
+    equip_v = ttk.Scrollbar(equip_area, orient='vertical', command=equip_tree.yview)
+    equip_h = ttk.Scrollbar(equip_area, orient='horizontal', command=equip_tree.xview)
+    equip_tree.configure(yscrollcommand=equip_v.set, xscrollcommand=equip_h.set)
+    equip_tree.grid(row=0, column=0, sticky='nsew')
+    equip_v.grid(row=0, column=1, sticky='ns')
+    equip_h.grid(row=1, column=0, sticky='ew')
+    equip_controls = ttk.Frame(equip_tab)
+    equip_controls.pack(anchor='w', pady=6)
+
+    # ---------- 魂器背包（只读） ----------
+    ttk.Label(soul_tab, text='魂器背包（只读）', font=('Microsoft YaHei', 12, 'bold')).pack(anchor='w', pady=5)
+    ttk.Label(soul_tab, text='来自登录后 onSendRecord 推送的 soulBag，仅展示服务器返回的魂器列表，不执行操作。',
+              wraplength=850).pack(anchor='w', pady=4)
+    soul_filters = ttk.Frame(soul_tab)
+    soul_filters.pack(fill='x', pady=5)
+    ttk.Label(soul_filters, text='名称/ID/实体ID：').pack(side='left')
+    soul_query = tk.StringVar()
+    ttk.Entry(soul_filters, textvariable=soul_query, width=28).pack(side='left', padx=4)
+    soul_capacity = tk.StringVar(value='未读取')
+    ttk.Label(soul_tab, textvariable=soul_capacity).pack(anchor='w', pady=3)
+    soul_area = ttk.Frame(soul_tab)
+    soul_area.pack(fill='both', expand=True)
+    soul_area.rowconfigure(0, weight=1)
+    soul_area.columnconfigure(0, weight=1)
+    soul_tree = ttk.Treeview(soul_area, columns=('name', 'id', 'entity', 'level', 'power', 'stats', 'beads'),
+                             show='headings', selectmode='browse', height=16)
+    for field, heading, width in (('name', '魂器', 165), ('id', '魂器ID', 95), ('entity', '实体ID', 105),
+                                  ('level', '等级', 50), ('power', '强化经验', 75),
+                                  ('stats', '属性', 280), ('beads', '魂珠', 200)):
+        soul_tree.heading(field, text=heading)
+        soul_tree.column(field, width=width, stretch=field in ('name', 'stats', 'beads'))
+    soul_v = ttk.Scrollbar(soul_area, orient='vertical', command=soul_tree.yview)
+    soul_h = ttk.Scrollbar(soul_area, orient='horizontal', command=soul_tree.xview)
+    soul_tree.configure(yscrollcommand=soul_v.set, xscrollcommand=soul_h.set)
+    soul_tree.grid(row=0, column=0, sticky='nsew')
+    soul_v.grid(row=0, column=1, sticky='ns')
+    soul_h.grid(row=1, column=0, sticky='ew')
+    soul_controls = ttk.Frame(soul_tab)
+    soul_controls.pack(anchor='w', pady=6)
+
     def identity_now():
         return (str(app.client.uid), app.current_save['index']) if app.client and app.current_save else None
+
+    def render_equipment():
+        selected = equip_tree.selection()
+        equip_tree.delete(*equip_tree.get_children())
+        snapshot = state['snapshot']
+        if not snapshot:
+            equip_capacity.set('未读取')
+            return
+        bag = snapshot.get('equipment') or {}
+        if not bag.get('available'):
+            equip_capacity.set('未读取到装备背包数据，请刷新')
+            return
+        cap, free = bag.get('capacity'), bag.get('free')
+        equip_capacity.set('已用：%d / %s　空余：%s　装备件数：%d' % (
+            bag.get('used', 0), cap if cap is not None else '未知',
+            free if free is not None else '未知', len(bag.get('items') or [])))
+        try:
+            from activity_config import equipment_names, prop_names
+            names, pnames = equipment_names(), prop_names()
+        except Exception:
+            names, pnames = {}, {}
+        needle = equip_query.get().strip().casefold()
+        for index, item in enumerate(bag.get('items') or []):
+            iid = str(item.get('id', ''))
+            entity = str(item.get('entityId', ''))
+            name = names.get(iid, '未识别装备')
+            if needle and needle not in name.casefold() and needle not in iid.casefold() and needle not in entity.casefold():
+                continue
+            inlays = []
+            for row in item.get('inlayInfo') or []:
+                if isinstance(row, dict):
+                    key = str(row.get('itemId', ''))
+                    if key:
+                        inlays.append(pnames.get(key, key))
+            equip_tree.insert('', 'end', iid='e%d' % index,
+                              values=(name, iid, entity, item.get('level', ''),
+                                      item.get('intensifyExp', ''), format_stats(item),
+                                      '、'.join(inlays) or '-'))
+        if selected and equip_tree.exists(selected[0]):
+            equip_tree.selection_set(selected[0])
+
+    def render_soul():
+        selected = soul_tree.selection()
+        soul_tree.delete(*soul_tree.get_children())
+        snapshot = state['snapshot']
+        if not snapshot:
+            soul_capacity.set('未读取')
+            return
+        bag = snapshot.get('soul') or {}
+        if not bag.get('available'):
+            soul_capacity.set('未收到魂器背包 soulBag 推送，请刷新重试')
+            return
+        cap, free = bag.get('capacity'), bag.get('free')
+        soul_capacity.set('已用：%d / %s　空余：%s　魂器件数：%d' % (
+            bag.get('used', 0), cap if cap is not None else '未知',
+            free if free is not None else '未知', len(bag.get('items') or [])))
+        try:
+            from activity_config import prop_names, related_rows
+            pnames = prop_names()
+            names = {str(row['id']): str(row.get('name') or row['id'])
+                     for row in related_rows('Soul.xml') if isinstance(row, dict) and row.get('id') is not None}
+        except Exception:
+            pnames, names = {}, {}
+        needle = soul_query.get().strip().casefold()
+        for index, item in enumerate(bag.get('items') or []):
+            iid = str(item.get('id', ''))
+            entity = str(item.get('entityId', ''))
+            name = names.get(iid, '未识别魂器')
+            if needle and needle not in name.casefold() and needle not in iid.casefold() and needle not in entity.casefold():
+                continue
+            beads = item.get('soulBeads') or {}
+            if isinstance(beads, dict):
+                values = [str(value) for value in beads.values() if str(value) not in ('', '0')]
+            elif isinstance(beads, list):
+                values = [str(value.get('itemId', value) if isinstance(value, dict) else value) for value in beads]
+            else:
+                values = []
+            bead_text = '、'.join(pnames.get(value, value) for value in values) or '-'
+            soul_tree.insert('', 'end', iid='s%d' % index,
+                             values=(name, iid, entity, item.get('level', ''),
+                                     item.get('intensifyExp', ''), format_stats(item), bead_text))
+        if selected and soul_tree.exists(selected[0]):
+            soul_tree.selection_set(selected[0])
 
     def render(*unused):
         snapshot = state['snapshot']
@@ -221,8 +423,12 @@ def build_panel(app, parent):
                 tree.insert('', 'end', iid=str(key), values=(name, key, count, other.get(key, 0), label))
             if selected and tree.exists(selected[0]):
                 tree.selection_set(selected[0])
+        render_equipment()
+        render_soul()
     query.trace_add('write', render)
     kind.trace_add('write', render)
+    equip_query.trace_add('write', lambda *unused: render_equipment())
+    soul_query.trace_add('write', lambda *unused: render_soul())
 
     def start(action, direction=1):
         if state['busy'] or not app._ensure_login():
@@ -280,7 +486,7 @@ def build_panel(app, parent):
         state['busy'] = True
         for button in buttons:
             button.configure(state='disabled')
-        status.set('正在读取背包及仓库…')
+        status.set('正在读取背包、仓库、装备与魂器…')
 
         def worker():
             flow = None
@@ -290,21 +496,33 @@ def build_panel(app, parent):
             attempted = False
             invalidate = False
             # Freeze the login client for this operation, even if the UI switches account.
-            owner = SimpleNamespace(client=client, current_save={'index': slot})
+            holder = SimpleNamespace(client=client, current_save={'index': slot}, _soul_bag=None)
 
-            def reconnect():
+            def capture_soul_bag(body):
+                if isinstance(body, dict) and isinstance(body.get('soulBag'), dict):
+                    holder._soul_bag = body['soulBag']
+            holder._capture_soul_bag = capture_soul_bag
+
+            def reconnect(wait_soul=False):
                 nonlocal flow
                 if flow:
                     flow.disconnect()
                     flow = None
-                flow, _, scene = type(app)._connect_and_enter(owner, slot)
+                flow, _, scene = type(app)._connect_and_enter(holder, slot)
                 if scene.get('code') != 200:
                     raise RuntimeError('进入存档失败')
-                return inspect_inventory(flow, scene)
+                soul_bag = None
+                if wait_soul:
+                    for _ in range(10):
+                        if holder._soul_bag:
+                            break
+                        time.sleep(0.3)
+                    soul_bag = holder._soul_bag
+                return inspect_inventory(flow, scene, soul_bag)
 
             try:
                 config = prop_config()
-                snapshot = reconnect()
+                snapshot = reconnect(wait_soul=(action == 'inspect'))
                 if action == 'sell_wudu':
                     if identity_now() != identity:
                         raise RuntimeError('账号或存档已切换，未售出')
@@ -349,7 +567,7 @@ def build_panel(app, parent):
                                         for key, count in sorted(moved.items()))
                         message = '重登核对完成：%s，%s' % ('存入仓库' if direction == 1 else '取出到背包', text)
                 else:
-                    message = '槽%s背包与仓库已读取，显示当前服务器返回数据。' % slot
+                    message = '槽%s背包、仓库、装备与魂器已读取，显示当前服务器返回数据。' % slot
             except Exception as error:
                 message = '停止：' + (str(error) if isinstance(error, RuntimeError) else type(error).__name__)
                 if attempted:
@@ -371,9 +589,16 @@ def build_panel(app, parent):
                         for tree, capacity in tables.values():
                             tree.delete(*tree.get_children())
                             capacity.set('未读取当前账号存档')
+                        equip_tree.delete(*equip_tree.get_children())
+                        soul_tree.delete(*soul_tree.get_children())
+                        equip_capacity.set('未读取当前账号存档')
+                        soul_capacity.set('未读取当前账号存档')
                         status.set('账号或存档已切换，请重新刷新')
                         return
                     if snapshot is not None and config is not None:
+                        old_soul = (state.get('snapshot') or {}).get('soul')
+                        if old_soul and not (snapshot.get('soul') or {}).get('available'):
+                            snapshot['soul'] = old_soul
                         state.update(snapshot=snapshot, config=config, identity=None if invalidate else identity)
                         render()
                     elif invalidate:
@@ -382,9 +607,17 @@ def build_panel(app, parent):
                 app.root.after(0, finish)
         threading.Thread(target=worker, daemon=True).start()
 
-    for title, action, direction in (('刷新背包/仓库', 'inspect', 1), ('所选存入 →', 'transfer', 1),
+    for title, action, direction in (('刷新全部背包', 'inspect', 1), ('所选存入 →', 'transfer', 1),
                                       ('← 所选取出', 'transfer', 2), ('全部同类合并至仓库', 'merge', 1),
                                       ('全部同类合并至背包', 'merge', 2), ('五毒材料一键售出', 'sell_wudu', 1)):
         button = ttk.Button(actions, text=title, command=lambda a=action, d=direction: start(a, d))
         button.pack(side='left', padx=(0, 6))
         buttons.append(button)
+    for frame, title in ((equip_controls, '刷新装备背包'), (soul_controls, '刷新魂器背包')):
+        button = ttk.Button(frame, text=title, command=lambda: start('inspect'))
+        button.pack(side='left', padx=(0, 6))
+        buttons.append(button)
+    ttk.Label(equip_tab, text='装备与魂器背包目前仅提供只读展示；不执行穿戴、出售、分解或镶嵌操作。',
+              foreground='gray', wraplength=850).pack(anchor='w', pady=4)
+    ttk.Label(soul_tab, text='魂器背包依赖登录后 onSendRecord 推送；若提示未收到，请点击刷新重试。',
+              foreground='gray', wraplength=850).pack(anchor='w', pady=4)
