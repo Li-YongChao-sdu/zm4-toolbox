@@ -395,10 +395,14 @@ def action(app, kind):
                     app._log("[支线任务] %s 自动通关：%s，进度%d/%d，剩余%d次（不计副本掉落）" %
                              (route["name"], stage_text, done, need, remain))
                     try:
-                        from zm4_toolbox import NIGHTMARE_LEVELS
-                        power_map = {mid: power for mid, _, power in NIGHTMARE_LEVELS}
+                        from mainfarm_routes import nightmare_levels
+                        power_map = {mid: power for mid, _, power in nightmare_levels()}
                     except Exception:
-                        power_map = {}
+                        try:
+                            from zm4_toolbox import NIGHTMARE_LEVELS
+                            power_map = {mid: power for mid, _, power in NIGHTMARE_LEVELS}
+                        except Exception:
+                            power_map = {}
                     round_cost = sum(power_map.get(mid, 0) for mid, _ in stages)
                     baseline_gem = (scene.get("user") or {}).get("gem")
                     for index in range(remain):

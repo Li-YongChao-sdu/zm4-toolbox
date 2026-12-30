@@ -203,15 +203,44 @@ DAILY_TASK_TESTED_ROUTES = {
 DAILY_TASK_EXPIRED_IDS = {20001, 20003, 20005, 20007,
                           20019, 20021, 20023, 20025}
 DAILY_TASK_BATCH_PICKUP_IDS = {20009, 20030, 20032}
+# 配置新增的简单噩梦日常（同关计次）可在加载最新 TaskType.xml 时自动推导路线。
+DAILY_TASK_DYNAMIC_ROUTES = {}
 
 # 普通悬赏 169 条任务只是 9 个副本的不同等级/奖励组合，按副本 mid 判定实测状态。
 WANTED_TESTED_MIDS = {3001, 3002, 3003, 3004, 3005, 3006, 3009, 3010, 3011}
 
 
+def daily_task_dynamic_routes(defs, nightmare_ids=None):
+    """为配置中新增的同关噩梦日常推导自动路线。
+
+    只处理 dailyTaskType=0（噩梦）、taskType=0、dungeonId==targetId 的简单任务，
+    且目标关卡必须是当前配置中的正式噩梦关卡；复杂/BOSS 房路线仍走实测白名单。
+    """
+    if nightmare_ids is None:
+        try:
+            from mainfarm_routes import nightmare_levels
+            nightmare_ids = {mid for mid, _, _ in nightmare_levels()}
+        except Exception:
+            nightmare_ids = set()
+    routes = {}
+    for task_id, row in (defs or {}).items():
+        if task_id in DAILY_TASK_TESTED_ROUTES or not isinstance(row, dict):
+            continue
+        try:
+            mid = int(row.get("dungeonId", 0) or 0)
+            target = int(row.get("targetId", 0) or 0)
+        except (TypeError, ValueError):
+            continue
+        if (str(row.get("dailyTaskType")) == "0" and str(row.get("taskType")) == "0"
+                and mid == target and mid in nightmare_ids):
+            routes[int(task_id)] = ((mid, True),)
+    return routes
+
+
 def _daily_task_test_label(task_id, state=None):
     if task_id in DAILY_TASK_EXPIRED_IDS or state == "未开放/已过期":
         return "已过期"
-    if task_id in DAILY_TASK_TESTED_ROUTES:
+    if task_id in DAILY_TASK_TESTED_ROUTES or task_id in DAILY_TASK_DYNAMIC_ROUTES:
         return "已实测"
     return "待验证"
 
@@ -258,6 +287,7 @@ SHENYU_HIDDEN_MAP = {
 }
 
 NIGHTMARE_LEVELS = [
+    (603, "噩梦魔音幽谷", 60),
     (602, "噩梦金蟾宝宫", 60),
     (601, "噩梦伏龙宝树", 60),
     (600, "噩梦天禄金山", 60),
@@ -1230,8 +1260,13 @@ class ToolBoxApp(HalloweenPage, JiuZhuanPage, FeedDogPage, FeatherBagPage,
             self._quick_report()
             pending = getattr(self, "_count_refresh_pending", None)
             self._count_refresh_pending = None
+            daily_pending = getattr(self, "_daily_task_refresh_pending", False)
+            self._daily_task_refresh_pending = False
             if pending:
+                # 次数刷新内部已包含日常任务状态刷新，不再另开连接。
                 self.root.after(0, lambda: self._refresh_finished_counts(*pending))
+            elif daily_pending and not getattr(self, "_quick_quit_after", False):
+                self.root.after(0, self._do_daily_task_check)
             if getattr(self, "_quick_quit_after", False):
                 self._quick_quit_after = False
                 self.root.after(1500, self._close_toolbox)
@@ -1766,6 +1801,7 @@ class ToolBoxApp(HalloweenPage, JiuZhuanPage, FeedDogPage, FeatherBagPage,
         self._build_nian_tab()
         self._build_pingyi_tab()
         self._build_horse_collect_tab()
+        self._build_xingtian_tab()
         from fishing_activity import build_tab as build_fishing_tab
         build_fishing_tab(self)
         self._build_feed_dog_tab()
@@ -1853,6 +1889,12 @@ class ToolBoxApp(HalloweenPage, JiuZhuanPage, FeedDogPage, FeatherBagPage,
                 from mainfarm_routes import mainline_levels
                 self._all_main_levels = mainline_levels()
                 self._filter_main_levels()
+        except Exception:
+            pass
+        try:
+            if hasattr(self, "nm_listbox"):
+                self._all_nm_levels = self._current_nightmare_levels()
+                self._filter_nm_levels()
         except Exception:
             pass
         try:
@@ -4402,6 +4444,7 @@ class ToolBoxApp(HalloweenPage, JiuZhuanPage, FeedDogPage, FeatherBagPage,
 
     # ========== 日常任务：预读列表、选择接取、已验证路线自动完成 ==========
     def _load_daily_task_config(self):
+        global DAILY_TASK_DYNAMIC_ROUTES
         self._daily_task_defs = {}
         self._daily_task_equity = {}
         self._daily_task_vip_extra = {}
@@ -4420,6 +4463,7 @@ class ToolBoxApp(HalloweenPage, JiuZhuanPage, FeedDogPage, FeatherBagPage,
                                           for row in vip_rows if isinstance(row, dict)}
         except (OSError, ValueError, KeyError, RuntimeError) as exc:
             self._daily_task_load_error = str(exc)
+        DAILY_TASK_DYNAMIC_ROUTES = daily_task_dynamic_routes(self._daily_task_defs)
 
     def _build_daily_task_tab(self):
         tab = ttk.Frame(self.notebook, padding=10)
@@ -4911,7 +4955,7 @@ class ToolBoxApp(HalloweenPage, JiuZhuanPage, FeedDogPage, FeatherBagPage,
                                                for tid, name, err in failed)))
             except Exception as exc:
                 self._log("[日常任务] 批量%d停止: %s" % (group, exc))
-                self.root.after(0, self._do_daily_task_check)
+                self._request_daily_task_refresh()
             finally:
                 if flow:
                     flow.disconnect()
@@ -5061,7 +5105,17 @@ class ToolBoxApp(HalloweenPage, JiuZhuanPage, FeedDogPage, FeatherBagPage,
         else:
             self._daily_task_on_select()
 
+    def _request_daily_task_refresh(self):
+        """日常任务刷新不能与队列下一项同时开连接，队列期间先挂起。"""
+        if getattr(self, "_quick_active", False):
+            self._daily_task_refresh_pending = True
+            return
+        self.root.after(0, self._do_daily_task_check)
+
     def _do_daily_task_check(self):
+        if getattr(self, "_quick_active", False):
+            self._daily_task_refresh_pending = True
+            return
         _count_generation = getattr(self, "_count_generation", 0)
         if not self.client or self.current_save is None:
             return
@@ -5213,11 +5267,14 @@ class ToolBoxApp(HalloweenPage, JiuZhuanPage, FeedDogPage, FeatherBagPage,
             # 界面快照可能落后于服务器（例如队列刚打完副本，任务已可领奖但快照仍显示“进行中”），
             # 领奖不再用快照拦截，直接连服务器按 curTasks 的最新 taskState 领取。
             task_id = None
+            route = None
         else:
             task_id = self._daily_task_selected_id()
             if task_id is None:
                 messagebox.showwarning("提示", "请先选择日常任务")
                 return
+            route = (DAILY_TASK_TESTED_ROUTES.get(task_id)
+                     or DAILY_TASK_DYNAMIC_ROUTES.get(task_id))
             status = self._daily_task_snapshot.get("states", {}).get(task_id)
             if action == "accept" and status != "可接":
                 messagebox.showwarning("提示", "当前任务状态为%s，不能接取" % (status or "待读取"))
@@ -5226,7 +5283,7 @@ class ToolBoxApp(HalloweenPage, JiuZhuanPage, FeedDogPage, FeatherBagPage,
                                          or status == "未开放/已过期"):
                 messagebox.showwarning("提示", "该任务已过期，无法自动完成")
                 return
-            if action == "complete" and task_id not in DAILY_TASK_TESTED_ROUTES:
+            if action == "complete" and not route:
                 messagebox.showwarning("提示", "该任务的自动通关路线尚未实测")
                 return
             if action == "complete" and status not in ("可接", "进行中", "可领奖"):
@@ -5261,7 +5318,7 @@ class ToolBoxApp(HalloweenPage, JiuZhuanPage, FeedDogPage, FeatherBagPage,
                         self._log("[日常任务] 已接取 %s（%d）" %
                                   (self._daily_task_defs[task_id].get("name", "?"), task_id))
                     if action == "complete" and active.get(task_id, {}).get("taskState") != 1:
-                        for mid, use_w in DAILY_TASK_TESTED_ROUTES[task_id]:
+                        for mid, use_w in (route or ()):
                             self._daily_task_clear_copy(
                                 flow, scene, mid, use_w,
                                 batch_pickups=task_id in DAILY_TASK_BATCH_PICKUP_IDS)
@@ -5327,7 +5384,7 @@ class ToolBoxApp(HalloweenPage, JiuZhuanPage, FeedDogPage, FeatherBagPage,
                         self._log("[日常任务] 背包核对：道具%s当前%d个" % (reward_id, count))
             except Exception as exc:
                 self._log("[日常任务] 操作停止: %s" % exc)
-                self.root.after(0, self._do_daily_task_check)
+                self._request_daily_task_refresh()
             finally:
                 if flow:
                     flow.disconnect()
@@ -6293,7 +6350,7 @@ class ToolBoxApp(HalloweenPage, JiuZhuanPage, FeedDogPage, FeatherBagPage,
         self.nm_listbox.pack(side="left", fill="both", expand=True)
         scrollbar.config(command=self.nm_listbox.yview)
 
-        self._all_nm_levels = NIGHTMARE_LEVELS
+        self._all_nm_levels = self._current_nightmare_levels()
         self._filter_nm_levels()
 
         # 右侧：设置
@@ -6306,8 +6363,9 @@ class ToolBoxApp(HalloweenPage, JiuZhuanPage, FeedDogPage, FeatherBagPage,
         power_frame.pack(fill="x", pady=(0, 10))
         self.lbl_nm_power = ttk.Label(power_frame, text="当前体力: 未知", font=("Arial", 12, "bold"))
         self.lbl_nm_power.pack(anchor="w")
-        ttk.Label(power_frame, text="60体力关: 最多10次", foreground="gray").pack(anchor="w")
-        ttk.Label(power_frame, text="120体力关: 最多5次", foreground="gray").pack(anchor="w")
+        self.lbl_nm_limit = ttk.Label(power_frame, text="每次 60/120 体力，体力不足自动停止；次数可输入 1–100",
+                                       foreground="gray", wraplength=220, justify="left")
+        self.lbl_nm_limit.pack(anchor="w")
         ttk.Label(power_frame, text="噩梦: 60/120体力", foreground="gray").pack(anchor="w")
 
         # 刷取设置
@@ -6337,7 +6395,7 @@ class ToolBoxApp(HalloweenPage, JiuZhuanPage, FeedDogPage, FeatherBagPage,
         self.nm_listbox.bind("<<ListboxSelect>>", self._update_nm_boss_choices)
         self.nm_boss_choice.bind("<<ComboboxSelected>>", self._update_nm_boss_hint)
 
-        # 默认选中第一关（602 噩梦金蟾宝宫），一键运行/我的日常无需先手动选关。
+        # 默认选中列表第一关（当前最新噩梦关），一键运行/我的日常无需先手动选关。
         if self.nm_listbox.size():
             self.nm_listbox.selection_set(0)
             self.nm_listbox.activate(0)
@@ -6348,6 +6406,30 @@ class ToolBoxApp(HalloweenPage, JiuZhuanPage, FeedDogPage, FeatherBagPage,
         drop_frame.pack(fill="both", expand=True)
         self.txt_nm_drops = tk.Text(drop_frame, height=8, width=28)
         self.txt_nm_drops.pack(fill="both", expand=True)
+
+    def _update_nm_power(self, power):
+        """按实际体力刷新噩梦页可挑战次数，不再写死旧体力上限的次数。"""
+        try:
+            power = int(power)
+        except (TypeError, ValueError):
+            power = 0
+        self.lbl_nm_power.config(text="当前体力: %d" % power)
+        if hasattr(self, "lbl_nm_limit"):
+            self.lbl_nm_limit.config(
+                text="当前体力：60体力关可打 %d 次 / 120体力关可打 %d 次（体力不足自动停止）"
+                     % (power // 60, power // 120))
+
+    @staticmethod
+    def _current_nightmare_levels():
+        """优先读取最新 Dungeon.xml 推导噩梦关卡，读取失败时用内置列表兜底。"""
+        try:
+            from mainfarm_routes import nightmare_levels
+            levels = nightmare_levels()
+            if levels:
+                return levels
+        except Exception:
+            pass
+        return NIGHTMARE_LEVELS
 
     def _filter_nm_levels(self):
         keyword = self.var_nm_search.get().lower()
@@ -6516,7 +6598,7 @@ class ToolBoxApp(HalloweenPage, JiuZhuanPage, FeedDogPage, FeatherBagPage,
                         raise RuntimeError("%s入包核对不符：记录%d，实际增加%d" % (names.get(iid, iid), count, delta))
                     totals[iid] = totals.get(iid, 0) + count
                 remaining = scene.get("curRecord", {}).get("collectPower", 0)
-                self.root.after(0, lambda n=remaining: self.lbl_nm_power.config(text="当前体力: %d" % n))
+                self.root.after(0, lambda n=remaining: self._update_nm_power(n))
                 self._log("[噩梦核验] 第%d轮奖励已入包，体力%d→%d，点券未消耗" % (i+1, power, remaining))
                 success += 1
                 text = "\n".join("%s (%s): %d" % (names.get(iid, iid), iid, count) for iid, count in sorted(totals.items()))

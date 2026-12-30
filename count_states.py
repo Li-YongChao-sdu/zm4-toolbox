@@ -107,8 +107,11 @@ def refresh(app):
                 app._cache_main_dailycount(raw, slot)
                 if hasattr(app, '_show_fulushou_counts'):
                     app._show_fulushou_counts(app._fulushou_counts(raw))
-                for label_name in ('lbl_nm_power','lbl_sj_power'):
-                    getattr(app, label_name).config(text='当前体力: %s' % cur.get('collectPower', '未知'))
+                if hasattr(app, '_update_nm_power'):
+                    app._update_nm_power(cur.get('collectPower', 0))
+                else:
+                    app.lbl_nm_power.config(text='当前体力: %s' % cur.get('collectPower', '未知'))
+                app.lbl_sj_power.config(text='当前体力: %s' % cur.get('collectPower', '未知'))
                 app.lbl_sj_week.config(text='镜域周剩余: %d' % app._get_jingyu_week_remain(cur))
                 for callback in getattr(app, '_count_state_listeners', []): callback(raw)
             post(basic)

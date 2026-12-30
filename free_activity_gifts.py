@@ -154,8 +154,8 @@ def verify_claim(before, scene):
 
 
 def build_panel(app, parent, shared, set_shared_busy, refresh):
-    panel = ttk.LabelFrame(parent, text='免费节日礼包', padding=8)
-    panel.pack(fill='both', expand=True, pady=(12, 0))
+    panel = ttk.Frame(parent)
+    panel.pack(fill='both', expand=True)
     ttk.Label(panel, text='类型6领取礼包道具；类型12仅领取已核实的免费奖励，不购买同页商品。实际领取资格由服务器确认。',
               wraplength=880).pack(anchor='w')
     status = ttk.Label(panel, text='尚未读取免费礼包配置', wraplength=880)

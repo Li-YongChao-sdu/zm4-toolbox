@@ -362,19 +362,25 @@ def purchase_ok(reply):
 def build_tab(app):
     page = ttk.Frame(app.notebook, padding=10)
     app.notebook.add(page, text='超值礼包')
+    tabs = ttk.Notebook(page)
+    tabs.pack(fill='both', expand=True)
+    paid_page = ttk.Frame(tabs, padding=8)
+    tabs.add(paid_page, text='灵魂超值礼包')
+    free_page = ttk.Frame(tabs, padding=8)
+    tabs.add(free_page, text='免费节日礼包')
     state = {'cache': None, 'busy': False}
 
-    header = ttk.Frame(page)
+    header = ttk.Frame(paid_page)
     header.pack(fill='x')
     ttk.Label(header, text='本周灵魂超值礼包', font=('微软雅黑', 12, 'bold')).pack(side='left')
     ttk.Label(header, text='自动读取官方最新配置，仅显示当前上架、可用灵魂购买且有购买上限的礼包。',
               foreground='#666').pack(side='left', padx=10)
 
-    ttk.Label(page, text='配置来源：', foreground='#666').pack(anchor='w', pady=(8, 2))
-    lbl_status = ttk.Label(page, text='尚未读取官方配置，正在自动检查…', wraplength=900)
+    ttk.Label(paid_page, text='配置来源：', foreground='#666').pack(anchor='w', pady=(8, 2))
+    lbl_status = ttk.Label(paid_page, text='尚未读取官方配置，正在自动检查…', wraplength=900)
     lbl_status.pack(anchor='w')
 
-    table = ttk.Frame(page)
+    table = ttk.Frame(paid_page)
     table.pack(fill='both', expand=True, pady=8)
     columns = ('name', 'spirit', 'limit', 'ends', 'id')
     tree = ttk.Treeview(table, columns=columns, show='headings', selectmode='extended', height=7)
@@ -388,7 +394,7 @@ def build_tab(app):
     tree.pack(side='left', fill='both', expand=True)
     scroll.pack(side='right', fill='y')
 
-    actions = ttk.Frame(page)
+    actions = ttk.Frame(paid_page)
     actions.pack(fill='x')
     btn_check = ttk.Button(actions, text='检查更新', command=lambda: refresh_clicked())
     btn_check.pack(side='left', padx=(0, 6))
@@ -405,14 +411,14 @@ def build_tab(app):
     lbl_total = ttk.Label(actions, text='选中合计：0 灵魂', foreground='#666')
     lbl_total.pack(side='left', padx=10)
 
-    note = ttk.Label(page, text='限购次数按账号计算；已购满的礼包会自动跳过，购买前请确认灵魂余额。',
+    note = ttk.Label(paid_page, text='限购次数按账号计算；已购满的礼包会自动跳过，购买前请确认灵魂余额。',
                      foreground='orange', wraplength=900)
     note.pack(anchor='w', pady=(6, 0))
-    ttk.Label(page, text='配置更新周期：每周四11:00（GMT+8）起；本周期首次打开自动补更，成功后不重复。可随时手动检查更新。',
+    ttk.Label(paid_page, text='配置更新周期：每周四11:00（GMT+8）起；本周期首次打开自动补更，成功后不重复。可随时手动检查更新。',
               foreground='#666', wraplength=900).pack(anchor='w', pady=(4, 0))
 
     from free_activity_gifts import build_panel
-    update_free_gifts = build_panel(app, page, state,
+    update_free_gifts = build_panel(app, free_page, state,
                                    lambda busy: set_busy(busy), lambda: refresh_clicked())
 
     def gifts_by_selection():

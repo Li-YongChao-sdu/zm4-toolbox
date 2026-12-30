@@ -29,6 +29,26 @@ def mainline_levels():
     return levels
 
 
+def nightmare_levels():
+    """从 Dungeon.xml 推导噩梦关卡，返回倒序 [(关卡ID, 名称, 体力), ...]。
+
+    正式噩梦关卡的共性是 difficult=1 且消耗正数体力；隐藏/BOSS 子房间
+    consumePower=-1，不列入关卡列表（由对应入口关的 BOSS 分支处理）。
+    """
+    levels = []
+    for mid, row in dungeon_rows().items():
+        if str(row.get('difficult', '0')) != '1':
+            continue
+        try:
+            power = int(row.get('consumePower', 0) or 0)
+        except (TypeError, ValueError):
+            continue
+        if power > 0:
+            levels.append((mid, str(row.get('name') or mid), power))
+    levels.sort(reverse=True)
+    return levels
+
+
 def required_hidden_map():
     """从 Dungeon.xml 推导相邻主线之间必经的隐藏Boss关：{前置主线: 隐藏关}。"""
     rows = dungeon_rows()
