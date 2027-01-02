@@ -147,6 +147,10 @@ def page_activity_ids():
                '宠物加速养成': (int(collect_config(1)['activeId']),),
                '骑装加速养成': (int(collect_config(2)['activeId']),),
                '凶兽入侵': (560,), '云霄预热签到': (1465,)}
+    mapping['节日双倍BUFF'] = tuple(int(r['id']) for r in rows('Activity.xml')
+                                   if str(r.get('type')) == '1'
+                                   and str(r.get('itemType')) == 'buff'
+                                   and str(r.get('buffSceneId') or '').strip() not in ('', '-1'))
     # 已实现且接口不区分年度的喂狗粮，读取最新同名活动记录。
     mapping['喂狗粮'] = tuple(int(r['id']) for r in rows('Activity.xml') if r.get('name') == '喂狗粮')
     try:

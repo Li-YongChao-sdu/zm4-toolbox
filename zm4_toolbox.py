@@ -1822,6 +1822,8 @@ class ToolBoxApp(HalloweenPage, JiuZhuanPage, FeedDogPage, FeatherBagPage,
         build_xiongshou_tab(self)
         from yunxiao_sign import build_tab as build_yunxiao_sign_tab
         build_yunxiao_sign_tab(self)
+        from festival_buff import build_tab as build_festival_buff_tab
+        build_festival_buff_tab(self)
         self._build_million_soul_tab()
         pages = list(self.limited_event_notebook.tabs())
         from activity_config import page_deadlines, refresh_period_labels

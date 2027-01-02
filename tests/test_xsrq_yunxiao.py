@@ -1,6 +1,6 @@
 """凶兽入侵与云霄预热签到：配置、请求边界与重登核验回归。"""
 import copy
-from datetime import datetime
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
 import sys
 import unittest
@@ -64,7 +64,7 @@ def activity_drop(monster='800901', index=52, instance='800901521973000070'):
 
 class ConfigTests(unittest.TestCase):
     def test_new_config_dates_and_tables(self):
-        self.assertEqual(cfg.load()['version'], 'cg1_20261221_3')
+        self.assertEqual(cfg.load()['version'], 'cg1_20261228_1')
         deadlines = cfg.page_deadlines()
         self.assertEqual(deadlines['凶兽入侵'], datetime(2027, 1, 20, 23, 59, 59))
         self.assertEqual(deadlines['云霄预热签到'], datetime(2027, 1, 20, 23, 59, 59))
@@ -76,11 +76,11 @@ class ConfigTests(unittest.TestCase):
 
     def test_xiongshou_config_from_tables(self):
         data = xs.config()
-        self.assertEqual(data['version'], 'cg1_20261221_3')
+        self.assertEqual(data['version'], 'cg1_20261228_1')
         self.assertEqual(data['max'], 3)
         self.assertEqual(data['monsterIds'], {'800101', '800201', '800301', '800401', '800501',
                                               '800601', '800701', '800801', '800901'})
-        self.assertEqual(len(data['choices']), 81)
+        self.assertEqual(len(data['choices']), 82)
         self.assertEqual(data['choices'][0]['chance'], 0.1)
         by_mid = {row['mid']: row for row in data['choices']}
         self.assertEqual(by_mid[47]['monsterId'], '800901')
@@ -88,14 +88,22 @@ class ConfigTests(unittest.TestCase):
 
     def test_yunxiao_config_from_tables(self):
         data = yx.config()
-        self.assertEqual(data['version'], 'cg1_20261221_3')
+        self.assertEqual(data['version'], 'cg1_20261228_1')
         self.assertEqual(data['targetNum'], 10)
         self.assertEqual(data['buPropId'], 105200007)
         self.assertEqual(data['boxPropId'], 199400038)
         self.assertEqual(len(data['rows']), 28)
         self.assertEqual(data['rows'][0], {'id': 1, 'signTime': '2026/12/24',
                                            'propId': 150100001, 'num': 1, 'title': '12.24'})
-        self.assertEqual(data['rows'][-1]['signTime'], '2027/1/20')
+        self.assertEqual(data['rows'][-1]['signTime'], '2027/01/20')
+
+    def test_yunxiao_config_normalizes_january_dates(self):
+        data = yx.config()
+        by_date = {row['signTime']: row for row in data['rows']}
+        self.assertIn('2027/01/01', by_date)
+        self.assertEqual(by_date['2027/01/01']['id'], 9)
+        self.assertEqual(by_date['2027/01/01']['propId'], 105300016)
+        self.assertNotIn('2027/1/1', by_date)
 
 
 class XiongshouTests(unittest.TestCase):
@@ -227,6 +235,28 @@ class YunxiaoSignTests(unittest.TestCase):
             'actId': 1465, 'days': 1, 'signDay': {'2026/12/24': 1}}}})
         self.assertEqual(state['days'], 1)
         self.assertTrue(state['signDay']['2026/12/24'])
+
+    def test_server_today_january_format(self):
+        stamp = int(datetime(2027, 1, 1, 12, tzinfo=timezone(timedelta(hours=8))).timestamp() * 1000)
+        self.assertEqual(yx.server_today(Flow([{'code': 200, 'time': stamp}])), '2027/01/01')
+
+    def test_january_sign_accepts_unpadded_server_day_key(self):
+        scene = copy.deepcopy(self.scene)
+        scene['user']['yxSign'] = {'actId': 1465, 'days': 8,
+                                   'signDay': {'2026/12/31': 1}}
+        flow = Flow([{'code': 200,
+                      'yxSign': {'actId': 1465, 'days': 9,
+                                 'signDay': {'2027/1/1': 1}},
+                      'give': [{'id': 105300016, 'count': 1}]}])
+        result = yx.sign_session(flow, scene, self.cfg, '2027/01/01')
+        self.assertEqual(flow.calls, [('scene.holidayHandler.yunXiaoSign',
+                                       {'id': 9, 'signed': 0})])
+        self.assertEqual(result['expected'], {105300016: 1})
+        after = copy.deepcopy(scene)
+        after['user']['yxSign'] = {'actId': 1465, 'days': 9,
+                                   'signDay': {'2027/1/1': 1}}
+        after['curRecord']['itemsBag']['items'].append({'id': 105300016, 'count': 1})
+        self.assertEqual(yx.verify_sign(result, after), {105300016: 1})
 
     def test_sign_session_payload_and_reply(self):
         flow = Flow([{'code': 200,

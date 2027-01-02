@@ -14,6 +14,15 @@ KNOWN_NAMES = {'105200007': '补签卡', '199400038': '云霄创建宝箱', '197
 _PROP_NAMES = None
 
 
+def _date_key(value):
+    """统一日期键为 YYYY/MM/DD；官方 YxSign.xml 的 1 月日期是不补零的。"""
+    text = str(value).strip()
+    try:
+        return datetime.strptime(text, '%Y/%m/%d').strftime('%Y/%m/%d')
+    except (TypeError, ValueError):
+        return text
+
+
 def item_name(item_id):
     global _PROP_NAMES
     try:
@@ -75,7 +84,8 @@ def config(current=None):
             raise RuntimeError('YxSign.xml 签到奖励配置异常，已停止')
         if rid <= 0 or prop <= 0 or num <= 0:
             raise RuntimeError('YxSign.xml 签到奖励数值异常，已停止')
-        rows.append({'id': rid, 'signTime': date, 'propId': prop, 'num': num,
+        rows.append({'id': rid, 'signTime': parsed_date.strftime('%Y/%m/%d'),
+                     'propId': prop, 'num': num,
                      'title': str(row.get('title') or date), '_date': parsed_date})
     if not rows or len({row['signTime'] for row in rows}) != len(rows):
         raise RuntimeError('YxSign.xml 签到日期配置异常，已停止')
@@ -109,6 +119,8 @@ def yx_state(scene):
     sign_day = raw.get('signDay')
     if not isinstance(sign_day, dict):
         sign_day = {}
+    else:
+        sign_day = {_date_key(key): value for key, value in sign_day.items()}
     try:
         days = int(raw.get('days', 0) or 0)
     except (TypeError, ValueError):
@@ -160,6 +172,8 @@ def sign_session(flow, scene, cfg, today):
     if yx.get('actId') is not None and str(yx['actId']) != str(ACTIVITY_ID):
         raise RuntimeError('签到回包活动ID与配置不符，结果待核实；不自动重试')
     reply_day = yx.get('signDay')
+    if isinstance(reply_day, dict):
+        reply_day = {_date_key(key): value for key, value in reply_day.items()}
     if not isinstance(reply_day, dict) or not reply_day.get(today):
         raise RuntimeError('签到回包未确认今日已签到，结果待核实；不自动重试')
     try:

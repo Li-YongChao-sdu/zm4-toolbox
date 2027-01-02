@@ -18,7 +18,7 @@ WUDU_TIERS = (
 WUDU_NAMES = dict(pair for tier in WUDU_TIERS for pair in tier)
 
 
-def wudu_sale_estimate(plan, config):
+def sale_estimate(plan, config):
     """Match Unify.sellPrice: ceil(Common.sellDiscount * price * count)."""
     discount = None
     from activity_config import related_rows
@@ -31,6 +31,62 @@ def wudu_sale_estimate(plan, config):
         raise RuntimeError('缺少有效售出折扣配置，请停止并核对配置')
     return sum(int((Decimal(str(config[key]['price'])) * count * discount)
                    .to_integral_value(rounding=ROUND_CEILING)) for key, count in plan.items())
+
+
+def wudu_sale_estimate(plan, config):
+    return sale_estimate(plan, config)
+
+
+def is_openable(item_id, config):
+    """仅配置允许使用且描述为“打开后…”的宝箱/礼包可开启。"""
+    row = config.get(int(item_id), {})
+    return (str(row.get('isUse')) in ('1', '2')
+            and '打开后' in str(row.get('describe') or ''))
+
+
+def sell_plan_for(snapshot, config, item_id):
+    key = int(item_id)
+    row = config.get(key, {})
+    name = row.get('name')
+    if not name:
+        raise RuntimeError('未识别道具：%s' % key)
+    if str(row.get('isSell')) != '1':
+        raise RuntimeError('%s 配置不允许出售（isSell=%s）' % (name, row.get('isSell')))
+    count = int(snapshot['backpack']['counts'].get(key, 0))
+    if count <= 0:
+        raise RuntimeError('%s 不在背包中' % name)
+    return {key: count}
+
+
+def verify_sale(before, after, item_id):
+    key = int(item_id)
+    expected = dict(before['backpack']['counts'])
+    expected.pop(key, None)
+    if after['backpack']['counts'] != expected:
+        raise RuntimeError('售出后背包数量不符合预期，请刷新核对')
+    if before['warehouse']['counts'] != after['warehouse']['counts']:
+        raise RuntimeError('仓库数量变化，请核对')
+    for name in ('gem', 'usedGem'):
+        if before['points'].get(name) != after['points'].get(name):
+            raise RuntimeError('点券数据变化，已停止')
+    if (before.get('spirit') is not None and after.get('spirit') is not None
+            and after['spirit'] < before['spirit']):
+        raise RuntimeError('灵魂数量减少，已停止')
+
+
+def verify_box_use(before, after, item_id, used):
+    key = int(item_id)
+    removed = before['backpack']['counts'].get(key, 0) - after['backpack']['counts'].get(key, 0)
+    if removed != used:
+        raise RuntimeError('宝箱消耗数量不符：预期%d，实际%d，请刷新核对' % (used, removed))
+    for other, count in before['backpack']['counts'].items():
+        if other != key and after['backpack']['counts'].get(other, 0) < count:
+            raise RuntimeError('其他道具数量意外减少：%s' % other)
+    if before['warehouse']['counts'] != after['warehouse']['counts']:
+        raise RuntimeError('仓库数量变化，请核对')
+    for name in ('gem', 'usedGem'):
+        if before['points'].get(name) != after['points'].get(name):
+            raise RuntimeError('点券数据变化，已停止')
 
 
 def wudu_sale_plan(snapshot, config):
@@ -141,6 +197,7 @@ def inspect_inventory(flow, scene, soul_bag=None):
                 warehouse=read_bag(reply.get('itemWareHouse')),
                 equipment=read_independent_bag(cur.get('equipsBag')),
                 soul=read_independent_bag(soul_bag),
+                spirit=int(cur.get('spirit') or 0),
                 points={key: (scene.get('user') or {}).get(key) for key in ('gem', 'usedGem')})
 
 
@@ -213,7 +270,7 @@ def build_panel(app, parent):
     kind = tk.StringVar(value='全部')
     ttk.Combobox(filters, textvariable=kind, values=('全部', '木', '布', '矿', '木布矿', '其他'),
                  state='readonly', width=10).pack(side='left', padx=4)
-    status = tk.StringVar(value='先登录、选择存档，再刷新。可读取道具背包/仓库、装备背包与魂器背包（装备和魂器为只读）。')
+    status = tk.StringVar(value='先登录、选择存档，再刷新。可读取道具背包/仓库、装备与魂器背包；支持存取、合并、五毒售出、所选宝箱使用和所选道具出售。')
     ttk.Label(items_tab, textvariable=status, wraplength=850).pack(anchor='w', pady=5)
     state = {'snapshot': None, 'identity': None, 'busy': False, 'config': {}}
     tables = {}
@@ -245,8 +302,13 @@ def build_panel(app, parent):
         tables[side] = (tree, capacity)
     actions = ttk.Frame(items_tab)
     actions.pack(anchor='w', pady=8)
+    actions2 = ttk.Frame(items_tab)
+    actions2.pack(anchor='w', pady=(0, 4))
+    box_count = tk.StringVar(value='1')
     buttons = []
-    ttk.Label(items_tab, text='单项存取、双向同类合并已有实测记录；五毒一键售出仅处理背包内1—5阶25种材料，整组售出，不受搜索筛选影响。'
+    ttk.Label(items_tab, text='单项存取、双向同类合并已有实测记录；五毒一键售出仅处理背包内1—5阶25种材料。'
+              '使用所选宝箱仅支持配置 isUse=1/2 且描述含「打开后」的宝箱/礼包，每次请求使用1个并结算；'
+              '出售所选道具仅支持配置 isSell=1 的背包道具，按整组售出。两者都会二次确认并重登核对点券不变；'
               '若服务器要求二级密码，停止并显示原始业务提示，不绕过验证。',
               foreground='gray', wraplength=850).pack(anchor='w', pady=4)
 
@@ -438,12 +500,65 @@ def build_panel(app, parent):
         slot = identity[1]
         item_id = None
         expected = {}
+        box_plan = None
+        box_before_count = 0
+        sale_plan = None
         if action != 'inspect':
             if state['identity'] != identity or not state['snapshot']:
                 status.set('请先刷新当前账号存档的背包和仓库')
                 return
             source, target = source_and_target(state['snapshot'], direction)
-            if action == 'sell_wudu':
+            if action in ('use_box', 'sell_selected'):
+                selection = tables['backpack'][0].selection()
+                if not selection:
+                    status.set('请先在背包一侧选择一个道具')
+                    return
+                item_id = int(selection[0])
+                name = state['config'].get(item_id, {}).get('name', str(item_id))
+                held = state['snapshot']['backpack']['counts'].get(item_id, 0)
+                if action == 'use_box':
+                    if not is_openable(item_id, state['config']):
+                        status.set('所选道具不是可开启的宝箱/礼包')
+                        return
+                    try:
+                        use_count = int(box_count.get())
+                    except (tk.TclError, ValueError):
+                        status.set('请输入 1—99 的宝箱使用数量')
+                        return
+                    if not 1 <= use_count <= 99:
+                        status.set('宝箱使用数量必须在 1—99 之间')
+                        return
+                    if use_count > held:
+                        status.set('背包只有 %d 个 %s，不能使用 %d 个' % (held, name, use_count))
+                        return
+                    if not messagebox.askokcancel(
+                        '使用所选宝箱',
+                        '将使用背包中的以下宝箱/礼包：\n%s（%s）× %d\n当前持有 %d 个。\n'
+                        '开启后获得的道具/装备进入对应背包，操作无法撤回，确认执行？' %
+                        (name, item_id, use_count, held), parent=parent):
+                        return
+                    box_plan = {item_id: use_count}
+                    box_before_count = held
+                else:
+                    try:
+                        sale_plan = sell_plan_for(state['snapshot'], state['config'], item_id)
+                    except RuntimeError as error:
+                        status.set(str(error))
+                        return
+                    try:
+                        estimate = sale_estimate(sale_plan, state['config'])
+                    except (RuntimeError, ValueError, KeyError) as error:
+                        status.set(str(error))
+                        return
+                    count = sale_plan[item_id]
+                    if not messagebox.askokcancel(
+                        '出售所选道具',
+                        '将整组售出背包中的以下道具（不含仓库）：\n%s（%s）× %d\n'
+                        '配置估算 %d 灵魂。\n售出无法撤回，确认执行？' %
+                        (name, item_id, count, estimate), parent=parent):
+                        return
+                    expected = {item_id: (held, state['snapshot']['warehouse']['counts'].get(item_id, 0))}
+            elif action == 'sell_wudu':
                 try:
                     sale_plan = wudu_sale_plan(state['snapshot'], state['config'])
                 except RuntimeError as error:
@@ -482,7 +597,8 @@ def build_panel(app, parent):
                     '方向：%s\n共%d种相同道具，包含筛选范围外的物品。\n%s\n\n实际数量由服务器决定，是否执行？' %
                     ('背包 → 仓库' if direction == 1 else '仓库 → 背包', len(ids), preview), parent=parent):
                     return
-            expected = {key: (source['counts'].get(key, 0), target['counts'].get(key, 0)) for key in ids}
+            if action not in ('use_box', 'sell_selected'):
+                expected = {key: (source['counts'].get(key, 0), target['counts'].get(key, 0)) for key in ids}
         state['busy'] = True
         for button in buttons:
             button.configure(state='disabled')
@@ -523,7 +639,80 @@ def build_panel(app, parent):
             try:
                 config = prop_config()
                 snapshot = reconnect(wait_soul=(action == 'inspect'))
-                if action == 'sell_wudu':
+                if action == 'use_box':
+                    if identity_now() != identity:
+                        raise RuntimeError('账号或存档已切换，未使用宝箱')
+                    before = snapshot
+                    if before['backpack']['counts'].get(item_id, 0) != box_before_count:
+                        raise RuntimeError('宝箱数量已变化，请重新确认')
+                    use_total = box_plan[item_id]
+                    attempted = True
+                    used = 0
+                    replies = []
+                    stop_error = None
+                    for _ in range(use_total):
+                        if identity_now() != identity:
+                            stop_error = '账号或存档已切换，停止后续开启'
+                            break
+                        try:
+                            reply = checked(flow, 'scene.playerHandler.useItem',
+                                            {'itemId': item_id, 'pNum': 1})
+                        except Exception as error:
+                            stop_error = str(error)
+                            break
+                        used += 1
+                        replies.append(reply)
+                        time.sleep(0.25)
+                    snapshot = None
+                    snapshot = reconnect()
+                    verify_box_use(before, snapshot, item_id, used)
+                    added_items, added_equips = {}, {}
+                    for reply in replies:
+                        for row in reply.get('items') or []:
+                            if not isinstance(row, dict):
+                                continue
+                            key = int(row.get('id', 0) or 0)
+                            added_items[key] = added_items.get(key, 0) + int(row.get('count', 1) or 1)
+                        for row in reply.get('equips') or []:
+                            if not isinstance(row, dict):
+                                continue
+                            key = int(row.get('id', 0) or 0)
+                            added_equips[key] = added_equips.get(key, 0) + int(row.get('count', 1) or 1)
+                    reward_parts = []
+                    for key, count in sorted(added_items.items()):
+                        reward_parts.append('%s×%d' % (config.get(key, {}).get('name', key), count))
+                    if added_equips:
+                        try:
+                            from activity_config import equipment_names
+                            equip_names = equipment_names()
+                        except Exception:
+                            equip_names = {}
+                        for key, count in sorted(added_equips.items()):
+                            reward_parts.append('%s×%d' % (equip_names.get(str(key), key), count))
+                    reward_text = '、'.join(reward_parts) if reward_parts else '无道具/装备入包'
+                    if stop_error:
+                        message = '已使用%s ×%d 后停止：%s；已重登核对，本次获得 %s' % (
+                            config.get(item_id, {}).get('name', item_id), used, stop_error, reward_text)
+                    else:
+                        message = '宝箱使用完成：%s ×%d；已重登核对，本次获得 %s' % (
+                            config.get(item_id, {}).get('name', item_id), used, reward_text)
+                    app._log('[宝箱使用] ' + message)
+                elif action == 'sell_selected':
+                    if identity_now() != identity:
+                        raise RuntimeError('账号或存档已切换，未售出')
+                    if sell_plan_for(snapshot, config, item_id) != sale_plan:
+                        raise RuntimeError('道具数量已变化，请重新确认')
+                    before = snapshot
+                    attempted = True
+                    checked(flow, 'scene.playerHandler.sellItem', {'itemId': item_id, 'bagType': 1})
+                    snapshot = None
+                    snapshot = reconnect()
+                    verify_sale(before, snapshot, item_id)
+                    message = '道具售出完成：%s ×%d，已重登核对；灵魂 %s→%s' % (
+                        config.get(item_id, {}).get('name', item_id), sale_plan[item_id],
+                        before.get('spirit'), snapshot.get('spirit'))
+                    app._log('[道具出售] ' + message)
+                elif action == 'sell_wudu':
                     if identity_now() != identity:
                         raise RuntimeError('账号或存档已切换，未售出')
                     if wudu_sale_plan(snapshot, config) != sale_plan:
@@ -611,6 +800,12 @@ def build_panel(app, parent):
                                       ('← 所选取出', 'transfer', 2), ('全部同类合并至仓库', 'merge', 1),
                                       ('全部同类合并至背包', 'merge', 2), ('五毒材料一键售出', 'sell_wudu', 1)):
         button = ttk.Button(actions, text=title, command=lambda a=action, d=direction: start(a, d))
+        button.pack(side='left', padx=(0, 6))
+        buttons.append(button)
+    ttk.Label(actions2, text='宝箱数量：').pack(side='left')
+    ttk.Spinbox(actions2, from_=1, to=99, width=5, textvariable=box_count).pack(side='left', padx=(0, 6))
+    for title, action in (('使用所选宝箱', 'use_box'), ('出售所选道具', 'sell_selected')):
+        button = ttk.Button(actions2, text=title, command=lambda a=action: start(a))
         button.pack(side='left', padx=(0, 6))
         buttons.append(button)
     for frame, title in ((equip_controls, '刷新装备背包'), (soul_controls, '刷新魂器背包')):
