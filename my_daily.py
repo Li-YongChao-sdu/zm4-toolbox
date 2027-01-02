@@ -445,12 +445,12 @@ class MyDailyWindow:
             self._check_changed()
 
     # ---------- 收藏顺序 ----------
-    # 固定优先级：福星（福禄寿190）最前，其次三日福利，再次联盟Buff；同组保持原相对顺序。
-    PRIORITY_KEYWORDS = ("福禄寿190", "三日福利", "联盟Buff")
+    # 固定优先级：福星（福禄寿190）最前，其次三日福利、节日双倍BUFF、联盟Buff；同组保持原相对顺序。
+    PRIORITY_KEYWORDS = ("福禄寿190", "三日福利", "节日双倍BUFF", "联盟Buff")
 
     @classmethod
     def _place_priority_front(cls, favorites):
-        """把福星、三日福利、联盟Buff依次提到最前；未收藏的自动跳过。"""
+        """把福星、三日福利、节日双倍BUFF、联盟Buff依次提到最前；未收藏的自动跳过。"""
         pinned = []
         for word in cls.PRIORITY_KEYWORDS:
             pinned.extend(key for key in favorites if word in key and key not in pinned)
@@ -697,6 +697,7 @@ class MyDailyWindow:
 
     # ---------- 定时执行 ----------
     def _check_changed(self, key=None):
+        self._place_priority_front(self.favorites)
         self._place_claim_after_dungeons(self.favorites)
         try:
             save_favorites(self.path, self.favorites, self.entries,
